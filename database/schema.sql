@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS users (
   is_enabled TINYINT(1) NOT NULL DEFAULT 1,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uk_users_email (email),
   INDEX idx_role (role),
   INDEX idx_enabled (is_enabled),
   INDEX idx_created_at (created_at)
@@ -157,7 +158,7 @@ CREATE TABLE IF NOT EXISTS ai_recommendations (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS learning_progress (
-  id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   student_id INT UNSIGNED NOT NULL,
   subject VARCHAR(50) NOT NULL,
   progress DECIMAL(5,2) NOT NULL DEFAULT 0.00,
@@ -171,7 +172,7 @@ CREATE TABLE IF NOT EXISTS learning_progress (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS resource_shares (
-  id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   resource_id INT UNSIGNED NOT NULL,
   student_id INT UNSIGNED NOT NULL,
   shared_by INT UNSIGNED NOT NULL,
@@ -198,7 +199,8 @@ CREATE TABLE IF NOT EXISTS auth_refresh_tokens (
   CONSTRAINT fk_auth_tokens_parent FOREIGN KEY (parent_token_id) REFERENCES auth_refresh_tokens(id) ON DELETE SET NULL,
   CONSTRAINT fk_auth_tokens_replaced FOREIGN KEY (replaced_by_id) REFERENCES auth_refresh_tokens(id) ON DELETE SET NULL,
   INDEX idx_auth_tokens_user (user_id),
-  INDEX idx_auth_tokens_family (family_id)
+  INDEX idx_auth_tokens_family (family_id),
+  INDEX idx_auth_tokens_expires_at (expires_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS system_settings (

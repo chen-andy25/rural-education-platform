@@ -5,24 +5,23 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.example.rural_education_platform.config.FileUploadProperties;
 import com.example.rural_education_platform.dto.ResourceDTO;
 import com.example.rural_education_platform.dto.Result;
-import com.example.rural_education_platform.dto.UserContextDTO;
 import com.example.rural_education_platform.dto.UserDTO;
-import com.example.rural_education_platform.config.FileUploadProperties;
 import com.example.rural_education_platform.entity.Teacher;
 import com.example.rural_education_platform.entity.TeachingResource;
 import com.example.rural_education_platform.entity.User;
+import com.example.rural_education_platform.exception.AppException;
 import com.example.rural_education_platform.mapper.TeacherMapper;
 import com.example.rural_education_platform.mapper.TeachingResourceMapper;
 import com.example.rural_education_platform.mapper.UserMapper;
 import com.example.rural_education_platform.service.FileStorageService;
 import com.example.rural_education_platform.service.TeachingResourceService;
+import com.example.rural_education_platform.service.support.AbstractRoleAwareService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -36,7 +35,8 @@ import java.util.List;
 import java.util.Map;
 
 @Service
-public class TeachingResourceServiceImpl extends ServiceImpl<TeachingResourceMapper, TeachingResource> implements TeachingResourceService {
+public class TeachingResourceServiceImpl extends AbstractRoleAwareService<TeachingResourceMapper, TeachingResource>
+        implements TeachingResourceService {
 
     @Autowired
     private TeachingResourceMapper teachingResourceMapper;
@@ -54,10 +54,12 @@ public class TeachingResourceServiceImpl extends ServiceImpl<TeachingResourceMap
     private FileStorageService fileStorageService;
 
     @Override
+    @Transactional(readOnly = true)
     public Result getTeachingResources(String type, String keyword, Integer page, Integer pageSize, Integer teacherId) {
+        Integer scopedTeacherId = resolveScopedTeacherId(teacherId);
         QueryWrapper<TeachingResource> queryWrapper = new QueryWrapper<>();
         queryWrapper.eq(StringUtils.hasText(type), "type", type)
-                .eq(teacherId != null, "teacher_id", teacherId)
+                .eq(scopedTeacherId != null, "teacher_id", scopedTeacherId)
                 .orderByDesc("created_at");
 
         if (StringUtils.hasText(keyword)) {
@@ -85,14 +87,11 @@ public class TeachingResourceServiceImpl extends ServiceImpl<TeachingResourceMap
     @Override
     @Transactional
     public Result uploadTeachingResources(MultipartFile file, String title, String type, String category, Integer teacherId) {
-        Result validation = validateFile(file);
-        if (!validation.getSuccess()) {
-            return validation;
-        }
+        validateFile(file);
 
         Integer resolvedTeacherId = resolveTeacherId(teacherId);
         if (resolvedTeacherId == null) {
-            return Result.fail("归属教师不存在");
+            throw AppException.notFound("归属教师不存在");
         }
 
         String fileName = file.getOriginalFilename();
@@ -116,12 +115,12 @@ public class TeachingResourceServiceImpl extends ServiceImpl<TeachingResourceMap
     public Result updateTeachingResources(Integer id, ResourceDTO resourceDTO) {
         TeachingResource teachingResource = teachingResourceMapper.selectById(id);
         if (teachingResource == null) {
-            return Result.fail("资源不存在");
+            throw AppException.notFound("资源不存在");
+        }
+        if (resourceDTO == null) {
+            throw AppException.badRequest("更新内容不能为空");
         }
 
-        if (resourceDTO == null) {
-            return Result.fail("更新内容不能为空");
-        }
         if (StringUtils.hasText(resourceDTO.getTitle())) {
             teachingResource.setTitle(resourceDTO.getTitle().trim());
         }
@@ -134,7 +133,7 @@ public class TeachingResourceServiceImpl extends ServiceImpl<TeachingResourceMap
         if (resourceDTO.getTeacherId() != null) {
             Teacher teacher = teacherMapper.selectById(resourceDTO.getTeacherId());
             if (teacher == null) {
-                return Result.fail("归属教师不存在");
+                throw AppException.notFound("归属教师不存在");
             }
             teachingResource.setTeacherId(teacher.getId());
         }
@@ -144,6 +143,7 @@ public class TeachingResourceServiceImpl extends ServiceImpl<TeachingResourceMap
     }
 
     @Override
+    @Transactional(readOnly = true)
     public ResponseEntity<Resource> downloadTeachingResources(Integer id) {
         TeachingResource teachingResource = teachingResourceMapper.selectById(id);
         if (teachingResource == null) {
@@ -157,38 +157,31 @@ public class TeachingResourceServiceImpl extends ServiceImpl<TeachingResourceMap
     public Result deleteTeachingResources(Integer id) {
         TeachingResource teachingResource = teachingResourceMapper.selectById(id);
         if (teachingResource == null) {
-            return Result.fail("该文件不存在");
+            throw AppException.notFound("该文件不存在");
         }
 
         teachingResourceMapper.deleteById(id);
         fileStorageService.deleteIfExists(teachingResource.getFilePath());
-
         return Result.ok();
     }
 
-    private Result validateFile(MultipartFile file) {
+    private void validateFile(MultipartFile file) {
         if (file == null || file.isEmpty()) {
-            return Result.fail("上传文件为空");
+            throw AppException.badRequest("上传文件为空");
         }
         if (file.getSize() > fileUploadProperties.getMaxSize()) {
-            return Result.fail("文件超过大小限制");
+            throw AppException.badRequest("文件超过大小限制");
         }
 
         String contentType = file.getContentType();
         List<String> allowFiles = Arrays.asList(fileUploadProperties.getAllowedTypes());
         if (contentType != null && !allowFiles.contains(contentType)) {
-            return Result.fail("不支持该文件类型上传");
+            throw AppException.badRequest("不支持该文件类型上传");
         }
-        return Result.ok();
     }
 
     private Integer resolveTeacherId(Integer teacherId) {
-        UserContextDTO currentUser = currentUser();
-        if (currentUser == null) {
-            return null;
-        }
-
-        if ("admin".equalsIgnoreCase(currentUser.getRole())) {
+        if ("admin".equals(currentRole())) {
             if (teacherId == null) {
                 return null;
             }
@@ -197,9 +190,16 @@ public class TeachingResourceServiceImpl extends ServiceImpl<TeachingResourceMap
         }
 
         Teacher teacher = teacherMapper.selectOne(new LambdaQueryWrapper<Teacher>()
-                .eq(Teacher::getUserId, currentUser.getUserId())
+                .eq(Teacher::getUserId, currentUser().getUserId())
                 .last("limit 1"));
         return teacher == null ? null : teacher.getId();
+    }
+
+    private Integer resolveScopedTeacherId(Integer teacherId) {
+        if (teacherId != null || !"teacher".equals(currentRole())) {
+            return teacherId;
+        }
+        return requireTeacher().getId();
     }
 
     private List<ResourceDTO> toResourceDTOList(List<TeachingResource> resources) {
@@ -230,12 +230,5 @@ public class TeachingResourceServiceImpl extends ServiceImpl<TeachingResourceMap
             dto.setTeacher(teacherDTO);
         }
         return dto;
-    }
-
-    private UserContextDTO currentUser() {
-        Object principal = SecurityContextHolder.getContext().getAuthentication() == null
-                ? null
-                : SecurityContextHolder.getContext().getAuthentication().getPrincipal();
-        return principal instanceof UserContextDTO userContextDTO ? userContextDTO : null;
     }
 }

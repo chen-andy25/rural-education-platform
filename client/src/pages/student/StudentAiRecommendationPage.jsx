@@ -62,7 +62,10 @@ const StudentAiRecommendationPage = () => {
     const handleRequest = async (teacherId) => {
         setRequestingId(teacherId);
         try {
-            await api.post('/student/matches/create', { teacherId, requestMessage: '来自AI推荐页面的匹配请求' });
+            await api.post('/student/matches/create', {
+                teacher_id: teacherId,
+                request_message: '来自AI推荐页面的匹配请求'
+            });
             setRows((prev) => prev.filter((item) => item.teacherId !== teacherId));
         } finally {
             setRequestingId(null);

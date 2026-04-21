@@ -1,6 +1,7 @@
 package com.example.rural_education_platform.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.example.rural_education_platform.dto.LoginDTO;
 import com.example.rural_education_platform.dto.ProfileUpdateDTO;
@@ -27,22 +28,27 @@ import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.StringUtils;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Base64;
 import java.util.Date;
 import java.util.List;
-import java.util.UUID;
 
 @Service
 public class AuthRefreshTokenServiceImpl extends ServiceImpl<AuthRefreshTokenMapper, AuthRefreshToken>
         implements AuthRefreshTokenService {
+
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     @Autowired
     private UserMapper userMapper;
@@ -61,6 +67,9 @@ public class AuthRefreshTokenServiceImpl extends ServiceImpl<AuthRefreshTokenMap
 
     @Autowired
     private JwtUtil jwtUtil;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @Value("${app.refresh-token.expires-days}")
     private int refreshTokenExpiresDays;
@@ -81,7 +90,7 @@ public class AuthRefreshTokenServiceImpl extends ServiceImpl<AuthRefreshTokenMap
             throw AppException.unauthorized("Account disabled", "AUTH_ACCOUNT_DISABLED");
         }
 
-        String familyId = UUID.randomUUID().toString();
+        String familyId = generateFamilyId();
         String refreshToken = generateRefreshToken();
         saveRefreshToken(refreshToken, familyId, user.getId(), null);
 
@@ -181,7 +190,7 @@ public class AuthRefreshTokenServiceImpl extends ServiceImpl<AuthRefreshTokenMap
         if (storedToken == null) {
             throw AppException.unauthorized("Invalid refresh token", "AUTH_REFRESH_INVALID");
         }
-        if (storedToken.getRevokedAt() != null) {
+        if (storedToken.getRevokedAt() != null || storedToken.getReplacedById() != null) {
             revokeTokenFamily(storedToken.getFamilyId());
             throw AppException.unauthorized("Refresh token reuse detected", "AUTH_REFRESH_REUSE_DETECTED");
         }
@@ -195,11 +204,14 @@ public class AuthRefreshTokenServiceImpl extends ServiceImpl<AuthRefreshTokenMap
             throw AppException.unauthorized("Account disabled", "AUTH_ACCOUNT_DISABLED");
         }
 
-        storedToken.setRevokedAt(new Date());
-        authRefreshTokenMapper.updateById(storedToken);
+        Date revokedAt = new Date();
+        markTokenRevoked(storedToken.getId(), revokedAt);
+        storedToken.setRevokedAt(revokedAt);
 
         String newRefreshToken = generateRefreshToken();
-        saveRefreshToken(newRefreshToken, storedToken.getFamilyId(), user.getId(), storedToken.getId());
+        AuthRefreshToken replacement = saveRefreshToken(newRefreshToken, storedToken.getFamilyId(), user.getId(), storedToken.getId());
+        linkReplacementToken(storedToken.getId(), replacement.getId());
+        storedToken.setReplacedById(replacement.getId());
 
         LoginResponseVO loginResponseVO = new LoginResponseVO();
         loginResponseVO.setUser(toUserDTO(user));
@@ -253,7 +265,7 @@ public class AuthRefreshTokenServiceImpl extends ServiceImpl<AuthRefreshTokenMap
         }
     }
 
-    private void saveRefreshToken(String refreshToken, String familyId, Integer userId, Long parentTokenId) {
+    private AuthRefreshToken saveRefreshToken(String refreshToken, String familyId, Integer userId, Long parentTokenId) {
         AuthRefreshToken authRefreshToken = new AuthRefreshToken();
         authRefreshToken.setUserId(userId);
         authRefreshToken.setTokenHash(hashToken(refreshToken));
@@ -262,24 +274,43 @@ public class AuthRefreshTokenServiceImpl extends ServiceImpl<AuthRefreshTokenMap
         authRefreshToken.setExpiresAt(toDate(LocalDateTime.now().plusDays(refreshTokenExpiresDays)));
         authRefreshToken.setCreatedAt(new Date());
         authRefreshTokenMapper.insert(authRefreshToken);
+        return authRefreshToken;
     }
 
     private void revokeTokenFamily(String familyId) {
-        LambdaQueryWrapper<AuthRefreshToken> queryWrapper = new LambdaQueryWrapper<>();
-        queryWrapper.eq(AuthRefreshToken::getFamilyId, familyId)
-                .isNull(AuthRefreshToken::getRevokedAt);
-        List<AuthRefreshToken> tokens = authRefreshTokenMapper.selectList(queryWrapper);
-        Date now = new Date();
-        for (AuthRefreshToken token : tokens) {
-            token.setRevokedAt(now);
-            authRefreshTokenMapper.updateById(token);
+        if (!StringUtils.hasText(familyId)) {
+            return;
         }
+        TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
+        transactionTemplate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        transactionTemplate.executeWithoutResult(status -> authRefreshTokenMapper.update(
+                null,
+                new LambdaUpdateWrapper<AuthRefreshToken>()
+                        .eq(AuthRefreshToken::getFamilyId, familyId)
+                        .isNull(AuthRefreshToken::getRevokedAt)
+                        .set(AuthRefreshToken::getRevokedAt, new Date())));
     }
 
     private AuthRefreshToken findRefreshTokenByHash(String tokenHash) {
         LambdaQueryWrapper<AuthRefreshToken> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.eq(AuthRefreshToken::getTokenHash, tokenHash).last("limit 1");
         return authRefreshTokenMapper.selectOne(queryWrapper);
+    }
+
+    private void markTokenRevoked(Long tokenId, Date revokedAt) {
+        authRefreshTokenMapper.update(
+                null,
+                new LambdaUpdateWrapper<AuthRefreshToken>()
+                        .eq(AuthRefreshToken::getId, tokenId)
+                        .set(AuthRefreshToken::getRevokedAt, revokedAt));
+    }
+
+    private void linkReplacementToken(Long tokenId, Long replacementId) {
+        authRefreshTokenMapper.update(
+                null,
+                new LambdaUpdateWrapper<AuthRefreshToken>()
+                        .eq(AuthRefreshToken::getId, tokenId)
+                        .set(AuthRefreshToken::getReplacedById, replacementId));
     }
 
     private User findUserByUsername(String username) {
@@ -310,8 +341,23 @@ public class AuthRefreshTokenServiceImpl extends ServiceImpl<AuthRefreshTokenMap
     }
 
     private String generateRefreshToken() {
-        byte[] randomBytes = (UUID.randomUUID().toString() + UUID.randomUUID()).getBytes(StandardCharsets.UTF_8);
+        byte[] randomBytes = new byte[48];
+        SECURE_RANDOM.nextBytes(randomBytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes);
+    }
+
+    private String generateFamilyId() {
+        byte[] randomBytes = new byte[16];
+        SECURE_RANDOM.nextBytes(randomBytes);
+        StringBuilder builder = new StringBuilder(36);
+        for (int index = 0; index < randomBytes.length; index++) {
+            if (index == 4 || index == 6 || index == 8 || index == 10) {
+                builder.append('-');
+            }
+            builder.append(Character.forDigit((randomBytes[index] >> 4) & 0xF, 16));
+            builder.append(Character.forDigit(randomBytes[index] & 0xF, 16));
+        }
+        return builder.toString();
     }
 
     private String hashToken(String token) {
@@ -328,7 +374,7 @@ public class AuthRefreshTokenServiceImpl extends ServiceImpl<AuthRefreshTokenMap
             }
             return hexString.toString();
         } catch (NoSuchAlgorithmException ex) {
-            throw new IllegalStateException("SHA-256 not available", ex);
+            throw AppException.internal("SHA-256 not available", ex);
         }
     }
 

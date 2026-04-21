@@ -3,20 +3,18 @@ package com.example.rural_education_platform.service.impl;
 import cn.hutool.core.bean.BeanUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.example.rural_education_platform.dto.CreateAssessmentDTO;
 import com.example.rural_education_platform.dto.PsychologicalAssessmentDTO;
 import com.example.rural_education_platform.dto.Result;
 import com.example.rural_education_platform.dto.StudentDTO;
-import com.example.rural_education_platform.dto.UserContextDTO;
 import com.example.rural_education_platform.dto.UserDTO;
-import com.example.rural_education_platform.vo.WellbeingSummaryVO;
 import com.example.rural_education_platform.entity.Parent;
 import com.example.rural_education_platform.entity.PsychologicalAssessment;
 import com.example.rural_education_platform.entity.Student;
 import com.example.rural_education_platform.entity.Teacher;
 import com.example.rural_education_platform.entity.TeacherStudentMatch;
 import com.example.rural_education_platform.entity.User;
+import com.example.rural_education_platform.exception.AppException;
 import com.example.rural_education_platform.mapper.ParentMapper;
 import com.example.rural_education_platform.mapper.PsychologicalAssessmentMapper;
 import com.example.rural_education_platform.mapper.StudentMapper;
@@ -24,8 +22,9 @@ import com.example.rural_education_platform.mapper.TeacherMapper;
 import com.example.rural_education_platform.mapper.TeacherStudentMatchMapper;
 import com.example.rural_education_platform.mapper.UserMapper;
 import com.example.rural_education_platform.service.PsychologicalAssessmentService;
+import com.example.rural_education_platform.service.support.AbstractRoleAwareService;
+import com.example.rural_education_platform.vo.WellbeingSummaryVO;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,7 +34,8 @@ import java.util.List;
 
 @Service
 public class PsychologicalAssessmentServiceImpl extends
-        ServiceImpl<PsychologicalAssessmentMapper, PsychologicalAssessment> implements PsychologicalAssessmentService {
+        AbstractRoleAwareService<PsychologicalAssessmentMapper, PsychologicalAssessment>
+        implements PsychologicalAssessmentService {
 
     @Autowired
     private PsychologicalAssessmentMapper assessmentMapper;
@@ -56,9 +56,9 @@ public class PsychologicalAssessmentServiceImpl extends
     private ParentMapper parentMapper;
 
     @Override
+    @Transactional(readOnly = true)
     public Result getAssessments() {
-        UserContextDTO currentUser = currentUser();
-        Teacher teacher = requireTeacher(currentUser);
+        Teacher teacher = requireTeacher();
 
         List<TeacherStudentMatch> matches = matchMapper.selectList(
                 new LambdaQueryWrapper<TeacherStudentMatch>()
@@ -87,15 +87,14 @@ public class PsychologicalAssessmentServiceImpl extends
     @Override
     @Transactional
     public Result createAssessment(CreateAssessmentDTO dto) {
-        UserContextDTO currentUser = currentUser();
-        Teacher teacher = requireTeacher(currentUser);
+        Teacher teacher = requireTeacher();
 
         if (dto == null || dto.getStudentId() == null) {
-            return Result.fail("学生 ID 不能为空");
+            throw AppException.badRequest("学生 ID 不能为空");
         }
         Student student = studentMapper.selectById(dto.getStudentId());
         if (student == null) {
-            return Result.fail("学生不存在");
+            throw AppException.notFound("学生不存在");
         }
 
         TeacherStudentMatch match = matchMapper.selectOne(
@@ -105,12 +104,12 @@ public class PsychologicalAssessmentServiceImpl extends
                         .eq(TeacherStudentMatch::getStatus, "matched")
                         .last("limit 1"));
         if (match == null) {
-            return Result.fail("该学生与您没有匹配关系");
+            throw AppException.forbidden("该学生与您没有匹配关系");
         }
 
         PsychologicalAssessment assessment = new PsychologicalAssessment();
         assessment.setStudentId(student.getId());
-        assessment.setAssessorId(currentUser.getUserId());
+        assessment.setAssessorId(currentUser().getUserId());
         assessment.setScore(dto.getScore());
         assessment.setComments(dto.getComments());
         assessment.setRecommendations(dto.getRecommendations());
@@ -127,12 +126,10 @@ public class PsychologicalAssessmentServiceImpl extends
     public Result updateAssessment(Integer id, CreateAssessmentDTO dto) {
         PsychologicalAssessment assessment = assessmentMapper.selectById(id);
         if (assessment == null) {
-            return Result.fail("评估记录不存在");
+            throw AppException.notFound("评估记录不存在");
         }
-
-        UserContextDTO currentUser = currentUser();
-        if (!assessment.getAssessorId().equals(currentUser.getUserId())) {
-            return Result.fail("您没有权限更新此评估记录");
+        if (!assessment.getAssessorId().equals(currentUser().getUserId())) {
+            throw AppException.forbidden("您没有权限更新此评估记录");
         }
 
         if (dto.getScore() != null) {
@@ -154,9 +151,9 @@ public class PsychologicalAssessmentServiceImpl extends
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Result getWellbeingSummary() {
-        UserContextDTO currentUser = currentUser();
-        Student student = requireStudent(currentUser);
+        Student student = requireStudent();
 
         List<PsychologicalAssessment> assessments = assessmentMapper.selectList(
                 new QueryWrapper<PsychologicalAssessment>()
@@ -187,9 +184,9 @@ public class PsychologicalAssessmentServiceImpl extends
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Result getCurrentStudentAssessments() {
-        UserContextDTO currentUser = currentUser();
-        Student student = requireStudent(currentUser);
+        Student student = requireStudent();
 
         List<PsychologicalAssessmentDTO> dtoList = new ArrayList<>();
         List<PsychologicalAssessment> assessments = assessmentMapper.selectList(
@@ -205,12 +202,11 @@ public class PsychologicalAssessmentServiceImpl extends
     @Override
     @Transactional
     public Result submitAssessment(CreateAssessmentDTO dto) {
-        UserContextDTO currentUser = currentUser();
-        Student student = requireStudent(currentUser);
+        Student student = requireStudent();
 
         PsychologicalAssessment assessment = new PsychologicalAssessment();
         assessment.setStudentId(student.getId());
-        assessment.setAssessorId(currentUser.getUserId());
+        assessment.setAssessorId(currentUser().getUserId());
         assessment.setScore(dto.getScore());
         assessment.setComments(dto.getComments());
         assessment.setRecommendations(dto.getRecommendations());
@@ -223,9 +219,9 @@ public class PsychologicalAssessmentServiceImpl extends
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Result getPsychologyData() {
-        UserContextDTO currentUser = currentUser();
-        Parent parent = requireParent(currentUser);
+        Parent parent = requireParent();
 
         List<Student> children = studentMapper.selectList(new LambdaQueryWrapper<Student>()
                 .eq(Student::getGuardianId, parent.getId()));
@@ -302,42 +298,5 @@ public class PsychologicalAssessmentServiceImpl extends
                 dto.setAssessor(assessorDTO);
             }
         }
-    }
-
-    private UserContextDTO currentUser() {
-        Object principal = SecurityContextHolder.getContext().getAuthentication() == null
-                ? null
-                : SecurityContextHolder.getContext().getAuthentication().getPrincipal();
-        return principal instanceof UserContextDTO userContextDTO ? userContextDTO : null;
-    }
-
-    private Teacher requireTeacher(UserContextDTO currentUser) {
-        Teacher teacher = teacherMapper.selectOne(new LambdaQueryWrapper<Teacher>()
-                .eq(Teacher::getUserId, currentUser.getUserId())
-                .last("limit 1"));
-        if (teacher == null) {
-            throw new IllegalStateException("教师信息不存在");
-        }
-        return teacher;
-    }
-
-    private Student requireStudent(UserContextDTO currentUser) {
-        Student student = studentMapper.selectOne(new LambdaQueryWrapper<Student>()
-                .eq(Student::getUserId, currentUser.getUserId())
-                .last("limit 1"));
-        if (student == null) {
-            throw new IllegalStateException("学生信息不存在");
-        }
-        return student;
-    }
-
-    private Parent requireParent(UserContextDTO currentUser) {
-        Parent parent = parentMapper.selectOne(new LambdaQueryWrapper<Parent>()
-                .eq(Parent::getUserId, currentUser.getUserId())
-                .last("limit 1"));
-        if (parent == null) {
-            throw new IllegalStateException("家长信息不存在");
-        }
-        return parent;
     }
 }

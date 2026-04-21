@@ -47,7 +47,10 @@ const TeacherMatchesPage = () => {
 
     const createMatch = async () => {
         if (!studentId) return;
-        await api.post('/teacher/matches', { studentId, requestMessage: messageText });
+        await api.post('/teacher/matches', {
+            student_id: studentId,
+            request_message: messageText
+        });
         setStudentId(null);
         setMessageText('希望与你建立辅导关系，共同进步！');
         await fetchRows();

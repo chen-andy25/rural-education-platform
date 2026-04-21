@@ -20,11 +20,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
-import java.util.UUID;
+import java.security.SecureRandom;
 
 @Service
 @RequiredArgsConstructor
 public class FileStorageService {
+
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final FileUploadProperties fileUploadProperties;
 
@@ -33,7 +35,7 @@ public class FileStorageService {
         try {
             Files.createDirectories(getUploadRoot());
         } catch (IOException ex) {
-            throw new IllegalStateException("Failed to initialize upload directory", ex);
+            throw AppException.internal("Failed to initialize upload directory", ex);
         }
     }
 
@@ -45,7 +47,7 @@ public class FileStorageService {
         String originalFilename = StringUtils.cleanPath(
                 file.getOriginalFilename() == null ? "file.bin" : file.getOriginalFilename());
         String sanitizedName = originalFilename.replaceAll("[^a-zA-Z0-9._-]", "_");
-        String storedName = (prefix == null ? "file" : prefix) + "_" + UUID.randomUUID() + "_" + sanitizedName;
+        String storedName = (prefix == null ? "file" : prefix) + "_" + nextToken(12) + "_" + sanitizedName;
         Path target = getUploadRoot().resolve(storedName).normalize();
 
         if (!target.startsWith(getUploadRoot())) {
@@ -55,7 +57,7 @@ public class FileStorageService {
         try {
             Files.copy(file.getInputStream(), target, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException ex) {
-            throw new IllegalStateException("Failed to store file", ex);
+            throw AppException.internal("Failed to store file", ex);
         }
 
         return "uploads/" + storedName;
@@ -89,7 +91,7 @@ public class FileStorageService {
                 Files.delete(path);
             }
         } catch (IOException ex) {
-            throw new IllegalStateException("Failed to delete file", ex);
+            throw AppException.internal("Failed to delete file", ex);
         }
     }
 
@@ -120,5 +122,16 @@ public class FileStorageService {
             root = Paths.get(System.getProperty("user.dir")).resolve(fileUploadProperties.getPath());
         }
         return root.toAbsolutePath().normalize();
+    }
+
+    private String nextToken(int byteLength) {
+        byte[] bytes = new byte[byteLength];
+        SECURE_RANDOM.nextBytes(bytes);
+        StringBuilder builder = new StringBuilder(byteLength * 2);
+        for (byte value : bytes) {
+            builder.append(Character.forDigit((value >> 4) & 0xF, 16));
+            builder.append(Character.forDigit(value & 0xF, 16));
+        }
+        return builder.toString();
     }
 }

@@ -1,62 +1,14 @@
-import { Avatar, Input, Modal, Select, Space, Tooltip, Typography, message } from '../../components/common/primitives';
+import { Avatar, Input, Modal, Select, Space, Tooltip, Typography } from '../../components/common/primitives';
 import { PlusOutlined, SendOutlined, UserOutlined, WarningOutlined } from '@ant-design/icons';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import api from '../../api';
+import { useCallback, useMemo } from 'react';
 import { getRoleLabel, getRoleTone } from '../../config/roleUi';
-import { useChatRealtime } from '../../hooks';
+import { useChatWorkspace, extractUserId, extractUserInfo } from '../../hooks';
 import { useUserStore } from '../../store/userStore';
-import { moderateText, checkHasBadWords, getModerationWarning } from '../../utils/contentModeration';
+import { checkHasBadWords, getModerationWarning } from '../../utils/contentModeration';
 import { AppButton, ChatShell, EmptyState, FieldHint, StatusTag } from '../../components/common';
 import styles from './ChatWorkspacePage.module.css';
 
 const { Paragraph } = Typography;
-const DEFAULT_USER_INFO = { name: '未知用户', role: '', username: '' };
-
-const parsePositiveInteger = (value) => {
-    const parsedValue = Number(value);
-    return Number.isInteger(parsedValue) && parsedValue > 0 ? parsedValue : null;
-};
-
-const extractUserId = (item) => {
-    if (!item) return null;
-    if (item.user?.id) return item.user.id;
-    if (item.user_id) return item.user_id;
-    if (item.id) return item.id;
-    return null;
-};
-
-const extractUserInfo = (item) => {
-    if (!item) return DEFAULT_USER_INFO;
-    const user = item.user || item;
-    return {
-        name: user?.name || user?.username || '未知用户',
-        role: user?.role || '',
-        username: user?.username || ''
-    };
-};
-
-const normalizeConversation = (item) => ({
-    ...item,
-    user_id: extractUserId(item),
-    id: extractUserId(item),
-    ...extractUserInfo(item)
-});
-
-const normalizeMessage = (item) => {
-    const isModerated = checkHasBadWords(item.message);
-    const displayText = isModerated ? moderateText(item.message) : item.message;
-    return {
-        id: item.id,
-        sender_id: item.senderId || item.sender_id,
-        receiver_id: item.receiverId || item.receiver_id,
-        message: item.message,
-        type: item.type,
-        status: item.status,
-        created_at: item.createdAt || item.created_at,
-        isModerated,
-        displayText
-    };
-};
 
 const ChatWorkspacePage = ({
     title,
@@ -68,209 +20,38 @@ const ChatWorkspacePage = ({
     contactRoles = []
 }) => {
     const currentUserId = useUserStore((state) => state.user?.id);
-    const [loading, setLoading] = useState(false);
-    const [sending, setSending] = useState(false);
-    const [conversations, setConversations] = useState([]);
-    const [active, setActive] = useState(null);
-    const [manualTarget, setManualTarget] = useState(null);
-    const [messages, setMessages] = useState([]);
-    const [draft, setDraft] = useState('');
-    const [contactModalOpen, setContactModalOpen] = useState(false);
-    const [contactLoading, setContactLoading] = useState(false);
-    const [contactKeyword, setContactKeyword] = useState('');
-    const [contactOptions, setContactOptions] = useState([]);
-    const [selectedContactId, setSelectedContactId] = useState(null);
-    const msgEndRef = useRef(null);
-
-    const displayConversations = useMemo(() => {
-        if (!manualTarget) return conversations;
-        const exists = conversations.some((item) => String(extractUserId(item)) === String(extractUserId(manualTarget)));
-        return exists ? conversations : [manualTarget, ...conversations];
-    }, [conversations, manualTarget]);
-
-    const activeConversation = useMemo(
-        () => displayConversations.find((item) => String(extractUserId(item)) === String(active)),
-        [displayConversations, active]
-    );
-
-    const getLastMessage = (item) => {
-        if (!item) return '';
-        if (item.lastMessage?.message) return item.lastMessage.message;
-        if (item.last_message) return item.last_message;
-        if (item.message) return item.message;
-        return '';
-    };
-
-    const getUnreadCount = (item) => {
-        if (!item) return 0;
-        if (item.unreadCount !== undefined) return item.unreadCount;
-        if (item.unread_count !== undefined) return item.unread_count;
-        return 0;
-    };
-
-    const loadConversations = useCallback(async ({ silent = false } = {}) => {
-        if (!silent) setLoading(true);
-        try {
-            const response = await api.get(listPath);
-            const rows = (response?.data?.data || []).map(normalizeConversation);
-
-            setConversations(rows);
-
-            if (rows.length > 0) {
-                setActive((prev) => prev ?? extractUserId(rows[0]));
-            } else {
-                setActive(null);
-                setManualTarget(null);
-            }
-        } catch (error) {
-            if (!silent) {
-                message.error(error?.response?.data?.message || '加载会话失败');
-            }
-        } finally {
-            if (!silent) setLoading(false);
-        }
-    }, [listPath]);
-
-    const loadMessages = useCallback(async (targetId, { silent = false } = {}) => {
-        if (!targetId) return;
-        try {
-            const response = await api.get(getMessagesPath(targetId));
-            setMessages((response?.data?.data || []).map(normalizeMessage));
-            setTimeout(() => msgEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 100);
-        } catch (error) {
-            if (!silent) {
-                message.error(error?.response?.data?.message || '加载消息失败');
-            }
-        }
-    }, [getMessagesPath]);
-
-    const handleSend = useCallback(async () => {
-        if (readOnly) return;
-        if (!active || !draft.trim()) return;
-
-        const numericUserId = parsePositiveInteger(active);
-        if (!numericUserId) {
-            message.error('无效的沟通对象，请重新选择');
-            return;
-        }
-
-        const rawText = draft.trim();
-        const nextText = checkHasBadWords(rawText) ? moderateText(rawText) : rawText;
-
-        if (nextText !== rawText) {
-            message.warning(getModerationWarning());
-        }
-
-        setSending(true);
-        try {
-            await api.post(sendPath, {
-                receiverId: numericUserId,
-                message: nextText
-            });
-            setDraft('');
-            await loadMessages(active);
-            await loadConversations();
-        } catch (error) {
-            message.error(error?.response?.data?.message || '发送失败');
-        } finally {
-            setSending(false);
-        }
-    }, [active, draft, loadConversations, loadMessages, readOnly, sendPath]);
-
-    const handleDraftChange = useCallback((event) => {
-        setDraft(event.target.value);
-    }, []);
-
-    const loadContactOptions = useCallback(async (keyword = '') => {
-        setContactLoading(true);
-        try {
-            const params = {
-                roles: contactRoles.length > 0 ? contactRoles.join(',') : undefined,
-                keyword: keyword || undefined,
-                limit: 100
-            };
-            const response = await api.get(targetsPath, { params });
-            setContactOptions(response?.data?.data || []);
-        } catch (error) {
-            message.error(error?.response?.data?.message || '加载沟通对象失败');
-        } finally {
-            setContactLoading(false);
-        }
-    }, [contactRoles, targetsPath]);
-
-    const openContactModal = useCallback(async () => {
-        setContactKeyword('');
-        setSelectedContactId(null);
-        setContactModalOpen(true);
-        await loadContactOptions('');
-    }, [loadContactOptions]);
-
-    const handleSearchContacts = useCallback(async () => {
-        await loadContactOptions(contactKeyword.trim());
-    }, [contactKeyword, loadContactOptions]);
-
-    const handleAddContact = useCallback(() => {
-        if (!selectedContactId) return;
-
-        const picked = contactOptions.find((item) => String(item.id ?? item.user_id) === String(selectedContactId));
-        if (!picked) return;
-
-        const pickedUserId = parsePositiveInteger(picked.id ?? picked.user_id);
-        if (!pickedUserId) return;
-
-        const conversation = {
-            user_id: pickedUserId,
-            id: pickedUserId,
-            username: picked.username,
-            name: picked.name,
-            role: picked.role,
-            avatar: picked.avatar,
-            last_message: '',
-            unread_count: 0
-        };
-
-        setManualTarget(conversation);
-        setActive(pickedUserId);
-        setMessages([]);
-        setContactModalOpen(false);
-    }, [contactOptions, selectedContactId]);
-
-    const handleCloseContactModal = useCallback(() => setContactModalOpen(false), []);
-
-    useEffect(() => {
-        loadConversations();
-    }, [loadConversations]);
-
-    useEffect(() => {
-        loadMessages(active);
-    }, [active, loadMessages]);
-
-    const handleRealtimeRefresh = useCallback(async () => {
-        await loadConversations({ silent: true });
-        if (active) {
-            await loadMessages(active, { silent: true });
-        }
-    }, [active, loadConversations, loadMessages]);
-
-    const handleRealtimeMessage = useCallback(async (payload) => {
-        if (!payload) return;
-
-        const relatedUserId =
-            Number(payload.sender_id) === Number(currentUserId)
-                ? payload.receiver_id
-                : payload.sender_id;
-
-        if (String(relatedUserId) === String(active)) {
-            await loadMessages(active, { silent: true });
-        }
-
-        await loadConversations({ silent: true });
-    }, [active, currentUserId, loadConversations, loadMessages]);
-
-    useChatRealtime({
-        enabled: Boolean(currentUserId),
-        onRefresh: handleRealtimeRefresh,
-        onMessage: handleRealtimeMessage
+    const {
+        active,
+        activeConversation,
+        contactKeyword,
+        contactLoading,
+        contactModalOpen,
+        contactOptions,
+        displayConversations,
+        draft,
+        getLastMessage,
+        getUnreadCount,
+        handleAddContact,
+        handleCloseContactModal,
+        handleSearchContacts,
+        handleSend,
+        loading,
+        messages,
+        msgEndRef,
+        openContactModal,
+        selectedContactId,
+        sending,
+        setActive,
+        setContactKeyword,
+        setDraft,
+        setSelectedContactId
+    } = useChatWorkspace({
+        listPath,
+        getMessagesPath,
+        sendPath,
+        targetsPath,
+        readOnly,
+        contactRoles
     });
 
     const renderMessageContent = useCallback((item) => {
@@ -336,7 +117,7 @@ const ChatWorkspacePage = ({
                 );
             })}
         </div>
-    ), [displayConversations, loading, readOnly, openContactModal, active]);
+    ), [active, displayConversations, getLastMessage, getUnreadCount, loading, openContactModal, readOnly, setActive]);
 
     const messageContent = useMemo(() => (
         <div className={styles.messageViewport}>
@@ -361,7 +142,7 @@ const ChatWorkspacePage = ({
             })}
             <div ref={msgEndRef} />
         </div>
-    ), [messages, readOnly, currentUserId, renderMessageContent]);
+    ), [currentUserId, messages, msgEndRef, readOnly, renderMessageContent]);
 
     const composer = !readOnly ? (
         <div className={styles.composer}>
@@ -376,7 +157,7 @@ const ChatWorkspacePage = ({
                 <Input
                     className={styles.composerInput}
                     value={draft}
-                    onChange={handleDraftChange}
+                    onChange={(event) => setDraft(event.target.value)}
                     onPressEnter={handleSend}
                     placeholder="输入消息..."
                     size="large"

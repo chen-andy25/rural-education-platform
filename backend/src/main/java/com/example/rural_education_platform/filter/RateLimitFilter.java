@@ -1,7 +1,7 @@
 package com.example.rural_education_platform.filter;
 
-import com.example.rural_education_platform.dto.Result;
 import com.example.rural_education_platform.dto.UserContextDTO;
+import com.example.rural_education_platform.exception.AppException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -12,12 +12,15 @@ import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.ArrayDeque;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -26,6 +29,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     private static final Pattern RULE_PATTERN = Pattern.compile("^(\\d+)/(\\d+)([smhd])$");
     private static final int MAX_TRACKED_KEYS = 10_000;
+    private static final Set<String> CHAT_SEND_ENDPOINTS = Set.of(
+            "/student/chat/send",
+            "/teacher/chats",
+            "/parent/chats");
 
     private final ObjectMapper objectMapper;
     private final RateLimitRule authLoginRule;
@@ -33,7 +40,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private final RateLimitRule authRefreshRule;
     private final RateLimitRule chatSendRule;
     private final RateLimitRule aiRule;
-    private final Map<String, FixedWindowCounter> counters = new LinkedHashMap<>(128, 0.75f, true);
+    private final Map<String, SlidingWindowCounter> counters = new LinkedHashMap<>(128, 0.75f, true);
     private final Object counterLock = new Object();
     private final long maxTrackedWindowMillis;
 
@@ -60,7 +67,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
-        String requestUri = request.getRequestURI();
+        String requestUri = normalizeRequestUri(request.getRequestURI());
         if (!applyLimit(request, response, requestUri)) {
             return;
         }
@@ -95,8 +102,15 @@ public class RateLimitFilter extends OncePerRequestFilter {
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding("UTF-8");
         response.setHeader("Retry-After", String.valueOf(Math.max(1L, rule.windowMillis() / 1000L)));
-        objectMapper.writeValue(response.getWriter(),
-                Result.fail("Too many requests, please try again later", "RATE_LIMITED", 429));
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("success", false);
+        payload.put("status", "error");
+        payload.put("data", null);
+        payload.put("message", "Too many requests, please try again later");
+        payload.put("error", "RATE_LIMITED");
+        payload.put("status_code", 429);
+        payload.put("total", null);
+        objectMapper.writeValue(response.getWriter(), payload);
         return false;
     }
 
@@ -104,20 +118,17 @@ public class RateLimitFilter extends OncePerRequestFilter {
         long now = System.currentTimeMillis();
         synchronized (counterLock) {
             cleanupExpiredCounters(now);
-            FixedWindowCounter counter = counters.get(key);
+            SlidingWindowCounter counter = counters.get(key);
             if (counter == null) {
                 evictOldestCounterIfNeeded();
-                counter = new FixedWindowCounter(now);
+                counter = new SlidingWindowCounter();
                 counters.put(key, counter);
             }
-            if (now - counter.windowStartedAt >= rule.windowMillis()) {
-                counter.windowStartedAt = now;
-                counter.requestCount = 0;
-            }
-            if (counter.requestCount >= rule.maxRequests()) {
+            counter.evictExpired(now, rule.windowMillis());
+            if (counter.requestCount() >= rule.maxRequests()) {
                 return false;
             }
-            counter.requestCount++;
+            counter.addRequest(now);
             return true;
         }
     }
@@ -135,16 +146,25 @@ public class RateLimitFilter extends OncePerRequestFilter {
     }
 
     private boolean isChatSendEndpoint(String requestUri) {
-        return "/student/chat/send".equals(requestUri)
-                || "/teacher/chats".equals(requestUri)
-                || "/parent/chats".equals(requestUri);
+        return CHAT_SEND_ENDPOINTS.contains(normalizeRequestUri(requestUri));
+    }
+
+    private String normalizeRequestUri(String requestUri) {
+        if (!StringUtils.hasText(requestUri)) {
+            return "";
+        }
+        return requestUri.endsWith("/") && requestUri.length() > 1
+                ? requestUri.substring(0, requestUri.length() - 1)
+                : requestUri;
     }
 
     private void cleanupExpiredCounters(long now) {
-        Iterator<Map.Entry<String, FixedWindowCounter>> iterator = counters.entrySet().iterator();
+        Iterator<Map.Entry<String, SlidingWindowCounter>> iterator = counters.entrySet().iterator();
         while (iterator.hasNext()) {
-            Map.Entry<String, FixedWindowCounter> entry = iterator.next();
-            if (now - entry.getValue().windowStartedAt >= maxTrackedWindowMillis) {
+            Map.Entry<String, SlidingWindowCounter> entry = iterator.next();
+            SlidingWindowCounter counter = entry.getValue();
+            counter.evictExpired(now, maxTrackedWindowMillis);
+            if (counter.isEmpty()) {
                 iterator.remove();
             }
         }
@@ -164,7 +184,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private RateLimitRule parseRule(String propertyName, String rawRule) {
         Matcher matcher = RULE_PATTERN.matcher(rawRule == null ? "" : rawRule.trim());
         if (!matcher.matches()) {
-            throw new IllegalStateException(propertyName + " must follow the format <count>/<window><unit>, for example 5/1m");
+            throw AppException.internal(propertyName + " must follow the format <count>/<window><unit>, for example 5/1m");
         }
 
         int maxRequests = Integer.parseInt(matcher.group(1));
@@ -174,17 +194,31 @@ public class RateLimitFilter extends OncePerRequestFilter {
             case "m" -> 60_000L;
             case "h" -> 3_600_000L;
             case "d" -> 86_400_000L;
-            default -> throw new IllegalStateException("Unsupported rate limit unit: " + matcher.group(3));
+            default -> throw AppException.internal("Unsupported rate limit unit: " + matcher.group(3));
         };
         return new RateLimitRule(maxRequests, windowSize * multiplier);
     }
 
-    private static final class FixedWindowCounter {
-        private long windowStartedAt;
-        private int requestCount;
+    private static final class SlidingWindowCounter {
+        private final ArrayDeque<Long> requestTimestamps = new ArrayDeque<>();
 
-        private FixedWindowCounter(long now) {
-            this.windowStartedAt = now;
+        private void addRequest(long timestamp) {
+            requestTimestamps.addLast(timestamp);
+        }
+
+        private void evictExpired(long now, long windowMillis) {
+            long lowerBound = now - windowMillis;
+            while (!requestTimestamps.isEmpty() && requestTimestamps.peekFirst() <= lowerBound) {
+                requestTimestamps.removeFirst();
+            }
+        }
+
+        private int requestCount() {
+            return requestTimestamps.size();
+        }
+
+        private boolean isEmpty() {
+            return requestTimestamps.isEmpty();
         }
     }
 

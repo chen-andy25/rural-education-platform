@@ -21,6 +21,10 @@ public class SystemSettingAssembler {
         if (threshold != null) {
             view.setAiRecommendationThreshold(String.valueOf(threshold));
         }
+        Object moderationBadWords = settings.get("moderation_bad_words");
+        if (moderationBadWords != null) {
+            view.setModerationBadWords(String.valueOf(moderationBadWords));
+        }
         return view;
     }
 }

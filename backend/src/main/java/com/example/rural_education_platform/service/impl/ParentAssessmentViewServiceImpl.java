@@ -3,21 +3,20 @@ package com.example.rural_education_platform.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.example.rural_education_platform.dto.Result;
-import com.example.rural_education_platform.dto.UserContextDTO;
-import com.example.rural_education_platform.vo.parent.ParentPsychologyRowVO;
-import com.example.rural_education_platform.vo.parent.ParentReportRowVO;
 import com.example.rural_education_platform.entity.Parent;
 import com.example.rural_education_platform.entity.PsychologicalAssessment;
 import com.example.rural_education_platform.entity.Student;
 import com.example.rural_education_platform.entity.User;
-import com.example.rural_education_platform.mapper.ParentMapper;
 import com.example.rural_education_platform.mapper.PsychologicalAssessmentMapper;
 import com.example.rural_education_platform.mapper.StudentMapper;
 import com.example.rural_education_platform.mapper.UserMapper;
 import com.example.rural_education_platform.service.ParentAssessmentViewService;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.core.context.SecurityContextHolder;
+import com.example.rural_education_platform.service.support.AbstractRoleAwareService;
+import com.example.rural_education_platform.vo.parent.ParentPsychologyRowVO;
+import com.example.rural_education_platform.vo.parent.ParentReportRowVO;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -25,26 +24,18 @@ import java.util.List;
 import java.util.Map;
 
 @Service
-public class ParentAssessmentViewServiceImpl implements ParentAssessmentViewService {
+@RequiredArgsConstructor
+public class ParentAssessmentViewServiceImpl extends AbstractRoleAwareService<com.example.rural_education_platform.mapper.ParentMapper, Parent>
+        implements ParentAssessmentViewService {
 
-    @Autowired
-    private ParentMapper parentMapper;
-
-    @Autowired
-    private StudentMapper studentMapper;
-
-    @Autowired
-    private PsychologicalAssessmentMapper psychologicalAssessmentMapper;
-
-    @Autowired
-    private UserMapper userMapper;
+    private final StudentMapper studentMapper;
+    private final PsychologicalAssessmentMapper psychologicalAssessmentMapper;
+    private final UserMapper userMapper;
 
     @Override
+    @Transactional(readOnly = true)
     public Result getReports() {
         ParentChildrenContext context = loadParentChildrenContext();
-        if (context.error() != null) {
-            return context.error();
-        }
         if (context.childIds().isEmpty()) {
             return Result.ok(new ArrayList<>());
         }
@@ -72,11 +63,9 @@ public class ParentAssessmentViewServiceImpl implements ParentAssessmentViewServ
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Result getPsychologyRecords() {
         ParentChildrenContext context = loadParentChildrenContext();
-        if (context.error() != null) {
-            return context.error();
-        }
         if (context.childIds().isEmpty()) {
             return Result.ok(new ArrayList<>());
         }
@@ -113,27 +102,15 @@ public class ParentAssessmentViewServiceImpl implements ParentAssessmentViewServ
     }
 
     private ParentChildrenContext loadParentChildrenContext() {
-        UserContextDTO currentUser = currentUser();
-        if (currentUser == null) {
-            return new ParentChildrenContext(Result.fail("未登录"), List.of(), Map.of(), Map.of());
-        }
-
-        Parent parent = parentMapper.selectOne(new LambdaQueryWrapper<Parent>()
-                .eq(Parent::getUserId, currentUser.getUserId())
-                .last("limit 1"));
-        if (parent == null) {
-            return new ParentChildrenContext(Result.fail("家长信息不存在"), List.of(), Map.of(), Map.of());
-        }
+        Parent parent = requireParent();
 
         List<Student> children = studentMapper.selectList(new LambdaQueryWrapper<Student>()
                 .eq(Student::getGuardianId, parent.getId()));
 
         List<Integer> childIds = new ArrayList<>();
-        Map<Integer, Student> studentMap = new LinkedHashMap<>();
         List<Integer> userIds = new ArrayList<>();
         for (Student child : children) {
             childIds.add(child.getId());
-            studentMap.put(child.getId(), child);
             if (child.getUserId() != null) {
                 userIds.add(child.getUserId());
             }
@@ -146,7 +123,7 @@ public class ParentAssessmentViewServiceImpl implements ParentAssessmentViewServ
                 childUsersByStudentId.put(child.getId(), usersById.get(child.getUserId()));
             }
         }
-        return new ParentChildrenContext(null, childIds, studentMap, childUsersByStudentId);
+        return new ParentChildrenContext(childIds, childUsersByStudentId);
     }
 
     private Map<Integer, User> loadUsersById(List<Integer> userIds) {
@@ -168,17 +145,8 @@ public class ParentAssessmentViewServiceImpl implements ParentAssessmentViewServ
         return "未知学生";
     }
 
-    private UserContextDTO currentUser() {
-        Object principal = SecurityContextHolder.getContext().getAuthentication() == null
-                ? null
-                : SecurityContextHolder.getContext().getAuthentication().getPrincipal();
-        return principal instanceof UserContextDTO userContextDTO ? userContextDTO : null;
-    }
-
     private record ParentChildrenContext(
-            Result error,
             List<Integer> childIds,
-            Map<Integer, Student> studentMap,
             Map<Integer, User> childUsersByStudentId) {
     }
 }

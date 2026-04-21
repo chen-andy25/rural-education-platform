@@ -1,5 +1,10 @@
 package com.example.rural_education_platform.service;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.example.rural_education_platform.entity.SystemSetting;
+import com.example.rural_education_platform.mapper.SystemSettingMapper;
+import jakarta.annotation.PostConstruct;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -10,15 +15,30 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 @Service
+@RequiredArgsConstructor
 public class ContentModerationService {
 
-    private final List<String> badWords;
+    public static final String BAD_WORDS_SETTING_KEY = "moderation_bad_words";
 
-    public ContentModerationService(@Value("${app.moderation.bad-words}") String rawBadWords) {
+    private final SystemSettingMapper systemSettingMapper;
+
+    @Value("${app.moderation.default-bad-words:}")
+    private String defaultBadWords;
+
+    private volatile List<String> badWords = List.of();
+
+    @PostConstruct
+    public void init() {
+        reloadBadWords();
+    }
+
+    public List<String> reloadBadWords() {
+        String rawBadWords = resolveBadWordsSetting();
         this.badWords = Arrays.stream(rawBadWords.split(","))
                 .map(String::trim)
                 .filter(StringUtils::hasText)
                 .toList();
+        return badWords;
     }
 
     public String moderateText(String text) {
@@ -31,6 +51,16 @@ public class ContentModerationService {
             moderated = replaceIgnoreCase(moderated, badWord);
         }
         return moderated;
+    }
+
+    private String resolveBadWordsSetting() {
+        SystemSetting setting = systemSettingMapper.selectOne(new LambdaQueryWrapper<SystemSetting>()
+                .eq(SystemSetting::getSettingKey, BAD_WORDS_SETTING_KEY)
+                .last("limit 1"));
+        if (setting != null && StringUtils.hasText(setting.getSettingValue())) {
+            return setting.getSettingValue();
+        }
+        return defaultBadWords == null ? "" : defaultBadWords;
     }
 
     private String replaceIgnoreCase(String text, String badWord) {

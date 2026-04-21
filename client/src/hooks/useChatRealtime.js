@@ -24,16 +24,22 @@ const useChatRealtime = ({ enabled = true, onRefresh, onMessage }) => {
             return undefined;
         }
 
+        let unsubscribeUser = () => {};
         const subscribe = () => {
-            subscribeToUser(stompClient, user.id, {
+            unsubscribeUser();
+            unsubscribeUser = subscribeToUser(stompClient, user.id, {
                 onRefresh: () => onRefreshRef.current?.(),
                 onMessage: (payload) => onMessageRef.current?.(payload)
             });
         };
 
         subscribe();
+        const unregisterOnConnect = registerOnConnect(subscribe);
 
-        return registerOnConnect(subscribe);
+        return () => {
+            unregisterOnConnect();
+            unsubscribeUser();
+        };
     }, [enabled, accessToken, user?.id]);
 };
 

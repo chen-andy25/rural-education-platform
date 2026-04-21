@@ -1,14 +1,18 @@
 package com.example.rural_education_platform.service.impl;
 
-import ch.qos.logback.core.util.StringUtil;
 import cn.hutool.core.bean.BeanUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.example.rural_education_platform.dto.*;
-import com.example.rural_education_platform.constant.AuthConstants;
+import com.example.rural_education_platform.dto.CreateUserDTO;
+import com.example.rural_education_platform.dto.PageDTO;
+import com.example.rural_education_platform.dto.Result;
+import com.example.rural_education_platform.dto.UpdateUserDTO;
+import com.example.rural_education_platform.dto.UserDTO;
+import com.example.rural_education_platform.dto.UserPageQueryDTO;
 import com.example.rural_education_platform.entity.User;
+import com.example.rural_education_platform.exception.AppException;
 import com.example.rural_education_platform.mapper.UserMapper;
 import com.example.rural_education_platform.service.UserService;
 import com.example.rural_education_platform.util.PasswordUtil;
@@ -24,10 +28,12 @@ import java.util.List;
 
 @Service
 public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements UserService {
+
     @Autowired
     private UserMapper userMapper;
 
     @Override
+    @Transactional(readOnly = true)
     public PageDTO<UserDTO> getUserList(UserPageQueryDTO userPageQueryDTO) {
         int pageNum = userPageQueryDTO.getPage() != null && userPageQueryDTO.getPage() > 0
                 ? userPageQueryDTO.getPage()
@@ -51,9 +57,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
                 .orderByDesc("created_at");
         IPage<User> usersPage = userMapper.selectPage(page, userQueryWrapper);
 
-        List<User> users = usersPage.getRecords();
         List<UserDTO> userDTOS = new ArrayList<>();
-        for (User user : users) {
+        for (User user : usersPage.getRecords()) {
             UserDTO userDTO = new UserDTO();
             BeanUtils.copyProperties(user, userDTO);
             userDTOS.add(userDTO);
@@ -70,13 +75,12 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     @Override
     @Transactional
     public Result createUser(CreateUserDTO createUserDTO) {
-        //检查用户是否存在
         String username = createUserDTO.getUsername();
         QueryWrapper<User> userQueryWrapper = new QueryWrapper<>();
         userQueryWrapper.eq("username", username);
         User user = userMapper.selectOne(userQueryWrapper);
         if (user != null) {
-            return Result.fail(AuthConstants.USER_EXISTED);
+            throw AppException.conflict("用户已存在");
         }
 
         String rawPassword = StringUtils.hasText(createUserDTO.getPassword()) ? createUserDTO.getPassword() : "123456";
@@ -103,7 +107,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         User user = userMapper.selectOne(userQueryWrapper);
 
         if (user == null) {
-            return Result.fail(AuthConstants.USER_NOT_EXIST);
+            throw AppException.notFound("该用户不存在");
         }
 
         BeanUtil.copyProperties(updateUserDTO, user, "isEnabled");
@@ -119,12 +123,13 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     }
 
     @Override
+    @Transactional
     public Result updateUserStatus(Integer id, Boolean status) {
         QueryWrapper<User> userQueryWrapper = new QueryWrapper<>();
         userQueryWrapper.eq("id", id);
         User user = userMapper.selectOne(userQueryWrapper);
         if (user == null) {
-            return Result.fail(AuthConstants.USER_NOT_EXIST);
+            throw AppException.notFound("该用户不存在");
         }
 
         user.setIsEnabled(status != null && status);

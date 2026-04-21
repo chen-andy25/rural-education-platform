@@ -1,7 +1,6 @@
 package com.example.rural_education_platform.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.example.rural_education_platform.dto.ConversationSummaryDTO;
 import com.example.rural_education_platform.dto.MessageDTO;
 import com.example.rural_education_platform.dto.Result;
@@ -23,10 +22,10 @@ import com.example.rural_education_platform.mapper.TeacherStudentMatchMapper;
 import com.example.rural_education_platform.mapper.UserMapper;
 import com.example.rural_education_platform.service.ContentModerationService;
 import com.example.rural_education_platform.service.MessageService;
+import com.example.rural_education_platform.service.support.AbstractRoleAwareService;
 import com.example.rural_education_platform.websocket.WebSocketEventService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -44,7 +43,7 @@ import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
-public class MessageServiceImpl extends ServiceImpl<MessageMapper, Message> implements MessageService {
+public class MessageServiceImpl extends AbstractRoleAwareService<MessageMapper, Message> implements MessageService {
 
     private static final Map<String, Set<String>> ALLOWED_TARGET_ROLES = Map.of(
             "student", Set.of("teacher", "parent"),
@@ -377,16 +376,6 @@ public class MessageServiceImpl extends ServiceImpl<MessageMapper, Message> impl
         return userIds;
     }
 
-    private UserContextDTO currentUser() {
-        Object principal = SecurityContextHolder.getContext().getAuthentication() == null
-                ? null
-                : SecurityContextHolder.getContext().getAuthentication().getPrincipal();
-        if (principal instanceof UserContextDTO ctx && ctx.getUserId() != null) {
-            return ctx;
-        }
-        throw AppException.unauthorized("Authentication required", "AUTH_REQUIRED");
-    }
-
     private User requireTargetUser(Integer userId) {
         if (userId == null) {
             throw AppException.badRequest("Target user is required");
@@ -443,9 +432,5 @@ public class MessageServiceImpl extends ServiceImpl<MessageMapper, Message> impl
             return false;
         }
         return source.toLowerCase(Locale.ROOT).contains(keyword.trim().toLowerCase(Locale.ROOT));
-    }
-
-    private String normalizeRole(String role) {
-        return role == null ? "" : role.trim().toLowerCase(Locale.ROOT);
     }
 }

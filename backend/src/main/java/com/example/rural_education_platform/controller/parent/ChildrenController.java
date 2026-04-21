@@ -1,15 +1,16 @@
 package com.example.rural_education_platform.controller.parent;
 
+import com.example.rural_education_platform.assembler.PageResponseAssembler;
+import com.example.rural_education_platform.assembler.StudentViewAssembler;
 import com.example.rural_education_platform.dto.BindChildDTO;
 import com.example.rural_education_platform.dto.PageDTO;
 import com.example.rural_education_platform.dto.Result;
 import com.example.rural_education_platform.dto.StudentDTO;
 import com.example.rural_education_platform.dto.UpdateChildDTO;
-import com.example.rural_education_platform.vo.parent.ParentChildRowVO;
-import com.example.rural_education_platform.assembler.PageResponseAssembler;
-import com.example.rural_education_platform.assembler.StudentViewAssembler;
 import com.example.rural_education_platform.service.ParentChildrenService;
+import com.example.rural_education_platform.vo.parent.ParentChildRowVO;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/parent/children")
+@PreAuthorize("hasRole('PARENT')")
 public class ChildrenController {
 
     @Autowired

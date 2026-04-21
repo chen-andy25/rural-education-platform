@@ -1,0 +1,61 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:rural_education_platform;MODE=MySQL;DATABASE_TO_LOWER=TRUE;CASE_INSENSITIVE_IDENTIFIERS=TRUE;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  sql:
+    init:
+      mode: always
+      schema-locations: file:./src/test/resources/schema.sql
+      data-locations: file:./src/test/resources/data.sql
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+    property-naming-strategy: SNAKE_CASE
+    serialization:
+      write-dates-as-timestamps: false
+
+mybatis-plus:
+  configuration:
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
+    map-underscore-to-camel-case: true
+
+app:
+  jwt:
+    secret: test-secret-key-at-least-32-characters-long
+    access-expires-in: 30m
+    issuer: rural-education-test
+    audience: rural-education-test-web
+  refresh-token:
+    name: refresh_token
+    path: /auth
+    expires-days: 7
+    secure: false
+    same-site: Lax
+  cors:
+    origins: http://localhost:5173
+    credentials: true
+  rate-limit:
+    auth-login: 100/1m
+    auth-register: 100/1m
+    auth-refresh: 100/1m
+    chat-send: 100/1m
+    ai: 100/1m
+  moderation:
+    default-bad-words:
+  ai:
+    enabled: false
+
+file:
+  upload:
+    path: test-uploads
+    url-prefix: /uploads/resources/
+    max-size: 52428800
+    allowed-types:
+      - text/plain
+
+logging:
+  level:
+    com.example.rural_education_platform: INFO
+    org.springframework.security: INFO

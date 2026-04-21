@@ -11,6 +11,7 @@
 - `05-file-index.md`：文件级索引
 - `06-local-deployment.md`：本地部署与验证指南
 - `07-role-accounts.md`：测试账号说明
+- `08-directory-structure-proposal.md`：目录结构改造提案
 
 ## 2. 建议阅读顺序
 

@@ -2,12 +2,10 @@ package com.example.rural_education_platform.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.example.rural_education_platform.dto.ResourceDTO;
 import com.example.rural_education_platform.dto.ResourceShareDTO;
 import com.example.rural_education_platform.dto.Result;
 import com.example.rural_education_platform.dto.StudentDTO;
-import com.example.rural_education_platform.dto.UserContextDTO;
 import com.example.rural_education_platform.dto.UserDTO;
 import com.example.rural_education_platform.entity.ResourceShare;
 import com.example.rural_education_platform.entity.Student;
@@ -15,6 +13,7 @@ import com.example.rural_education_platform.entity.Teacher;
 import com.example.rural_education_platform.entity.TeacherStudentMatch;
 import com.example.rural_education_platform.entity.TeachingResource;
 import com.example.rural_education_platform.entity.User;
+import com.example.rural_education_platform.exception.AppException;
 import com.example.rural_education_platform.mapper.ResourceShareMapper;
 import com.example.rural_education_platform.mapper.StudentMapper;
 import com.example.rural_education_platform.mapper.TeacherMapper;
@@ -22,8 +21,8 @@ import com.example.rural_education_platform.mapper.TeacherStudentMatchMapper;
 import com.example.rural_education_platform.mapper.TeachingResourceMapper;
 import com.example.rural_education_platform.mapper.UserMapper;
 import com.example.rural_education_platform.service.ResourceShareService;
+import com.example.rural_education_platform.service.support.AbstractRoleAwareService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,7 +33,7 @@ import java.util.List;
 import java.util.Set;
 
 @Service
-public class ResourceShareServiceImpl extends ServiceImpl<ResourceShareMapper, ResourceShare>
+public class ResourceShareServiceImpl extends AbstractRoleAwareService<ResourceShareMapper, ResourceShare>
         implements ResourceShareService {
 
     @Autowired
@@ -56,14 +55,13 @@ public class ResourceShareServiceImpl extends ServiceImpl<ResourceShareMapper, R
     private UserMapper userMapper;
 
     @Override
+    @Transactional(readOnly = true)
     public Result getMySharedResources() {
-        UserContextDTO currentUser = currentUser();
-        Student student = requireStudent(currentUser);
-
+        Integer studentId = requireStudent().getId();
         List<ResourceShareDTO> dtoList = new ArrayList<>();
         List<ResourceShare> shares = resourceShareMapper.selectList(
                 new LambdaQueryWrapper<ResourceShare>()
-                        .eq(ResourceShare::getStudentId, student.getId())
+                        .eq(ResourceShare::getStudentId, studentId)
                         .orderByDesc(ResourceShare::getSharedAt)
                         .orderByDesc(ResourceShare::getId));
         for (ResourceShare share : shares) {
@@ -76,20 +74,19 @@ public class ResourceShareServiceImpl extends ServiceImpl<ResourceShareMapper, R
     @Transactional
     public Result shareResource(Integer resourceId, List<Integer> studentIds) {
         if (studentIds == null || studentIds.isEmpty()) {
-            return Result.fail("请选择要分享的学生");
+            throw AppException.badRequest("请选择要分享的学生");
         }
 
-        Teacher teacher = requireTeacher(currentUser());
+        Teacher teacher = requireTeacher();
         TeachingResource resource = requireOwnedResource(resourceId, teacher.getId());
         Set<Integer> allowedStudentIds = matchedStudentIds(teacher.getId());
 
         List<ResourceShareDTO> results = new ArrayList<>();
         for (Integer studentId : new LinkedHashSet<>(studentIds)) {
             if (studentId == null || !allowedStudentIds.contains(studentId)) {
-                return Result.fail("存在未与当前教师匹配的学生，无法分享");
+                throw AppException.forbidden("存在未与当前教师匹配的学生，无法分享");
             }
-            ResourceShare share = upsertShare(resource, studentId);
-            results.add(toDTO(share));
+            results.add(toDTO(upsertShare(resource, studentId)));
         }
         return Result.ok(results);
     }
@@ -97,7 +94,7 @@ public class ResourceShareServiceImpl extends ServiceImpl<ResourceShareMapper, R
     @Override
     @Transactional
     public Result shareResourceToMatchedStudents(Integer resourceId) {
-        Teacher teacher = requireTeacher(currentUser());
+        Teacher teacher = requireTeacher();
         TeachingResource resource = requireOwnedResource(resourceId, teacher.getId());
         Set<Integer> matchedStudentIds = matchedStudentIds(teacher.getId());
         if (matchedStudentIds.isEmpty()) {
@@ -106,14 +103,13 @@ public class ResourceShareServiceImpl extends ServiceImpl<ResourceShareMapper, R
 
         List<ResourceShareDTO> results = new ArrayList<>();
         for (Integer studentId : matchedStudentIds) {
-            ResourceShare share = upsertShare(resource, studentId);
-            results.add(toDTO(share));
+            results.add(toDTO(upsertShare(resource, studentId)));
         }
         return Result.ok(results);
     }
 
     private ResourceShare upsertShare(TeachingResource resource, Integer studentId) {
-        UserContextDTO currentUser = currentUser();
+        Integer currentUserId = currentUser().getUserId();
         ResourceShare share = resourceShareMapper.selectOne(
                 new LambdaQueryWrapper<ResourceShare>()
                         .eq(ResourceShare::getResourceId, resource.getId())
@@ -124,11 +120,11 @@ public class ResourceShareServiceImpl extends ServiceImpl<ResourceShareMapper, R
             share = new ResourceShare();
             share.setResourceId(resource.getId());
             share.setStudentId(studentId);
-            share.setSharedBy(currentUser.getUserId());
+            share.setSharedBy(currentUserId);
             share.setSharedAt(new Date());
             resourceShareMapper.insert(share);
         } else {
-            share.setSharedBy(currentUser.getUserId());
+            share.setSharedBy(currentUserId);
             share.setSharedAt(new Date());
             resourceShareMapper.updateById(share);
         }
@@ -151,7 +147,7 @@ public class ResourceShareServiceImpl extends ServiceImpl<ResourceShareMapper, R
     private TeachingResource requireOwnedResource(Integer resourceId, Integer teacherId) {
         TeachingResource resource = teachingResourceMapper.selectById(resourceId);
         if (resource == null || !teacherId.equals(resource.getTeacherId())) {
-            throw new IllegalStateException("资源不存在或无权分享");
+            throw AppException.notFound("资源不存在或无权分享");
         }
         return resource;
     }
@@ -200,32 +196,5 @@ public class ResourceShareServiceImpl extends ServiceImpl<ResourceShareMapper, R
         }
 
         return dto;
-    }
-
-    private UserContextDTO currentUser() {
-        Object principal = SecurityContextHolder.getContext().getAuthentication() == null
-                ? null
-                : SecurityContextHolder.getContext().getAuthentication().getPrincipal();
-        return principal instanceof UserContextDTO userContextDTO ? userContextDTO : null;
-    }
-
-    private Teacher requireTeacher(UserContextDTO currentUser) {
-        Teacher teacher = teacherMapper.selectOne(new LambdaQueryWrapper<Teacher>()
-                .eq(Teacher::getUserId, currentUser.getUserId())
-                .last("limit 1"));
-        if (teacher == null) {
-            throw new IllegalStateException("教师信息不存在");
-        }
-        return teacher;
-    }
-
-    private Student requireStudent(UserContextDTO currentUser) {
-        Student student = studentMapper.selectOne(new LambdaQueryWrapper<Student>()
-                .eq(Student::getUserId, currentUser.getUserId())
-                .last("limit 1"));
-        if (student == null) {
-            throw new IllegalStateException("学生信息不存在");
-        }
-        return student;
     }
 }

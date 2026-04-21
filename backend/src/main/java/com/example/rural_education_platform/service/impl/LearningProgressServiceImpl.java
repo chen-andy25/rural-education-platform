@@ -2,21 +2,18 @@ package com.example.rural_education_platform.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.example.rural_education_platform.dto.LearningProgressDTO;
 import com.example.rural_education_platform.dto.Result;
-import com.example.rural_education_platform.dto.UserContextDTO;
 import com.example.rural_education_platform.entity.LearningProgress;
-import com.example.rural_education_platform.entity.Student;
-import com.example.rural_education_platform.entity.Teacher;
 import com.example.rural_education_platform.entity.TeacherStudentMatch;
+import com.example.rural_education_platform.exception.AppException;
 import com.example.rural_education_platform.mapper.LearningProgressMapper;
 import com.example.rural_education_platform.mapper.StudentMapper;
 import com.example.rural_education_platform.mapper.TeacherMapper;
 import com.example.rural_education_platform.mapper.TeacherStudentMatchMapper;
 import com.example.rural_education_platform.service.LearningProgressService;
+import com.example.rural_education_platform.service.support.AbstractRoleAwareService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -26,7 +23,8 @@ import java.util.Date;
 import java.util.List;
 
 @Service
-public class LearningProgressServiceImpl extends ServiceImpl<LearningProgressMapper, LearningProgress> implements LearningProgressService {
+public class LearningProgressServiceImpl extends AbstractRoleAwareService<LearningProgressMapper, LearningProgress>
+        implements LearningProgressService {
 
     @Autowired
     private LearningProgressMapper learningProgressMapper;
@@ -41,18 +39,17 @@ public class LearningProgressServiceImpl extends ServiceImpl<LearningProgressMap
     private TeacherStudentMatchMapper teacherStudentMatchMapper;
 
     @Override
+    @Transactional(readOnly = true)
     public Result getLearningProgress() {
-        UserContextDTO currentUser = currentUser();
-        Student student = requireStudent(currentUser);
-        return Result.ok(toDTOList(findByStudentId(student.getId())));
+        return Result.ok(toDTOList(findByStudentId(requireStudent().getId())));
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Result getStudentLearningProgress(Integer studentId) {
-        UserContextDTO currentUser = currentUser();
-        Teacher teacher = requireTeacher(currentUser);
-        if (!isMatchedStudent(teacher.getId(), studentId)) {
-            return Result.fail("该学生与当前教师未匹配");
+        Integer teacherId = requireTeacher().getId();
+        if (!isMatchedStudent(teacherId, studentId)) {
+            throw AppException.forbidden("该学生与当前教师未匹配");
         }
         return Result.ok(toDTOList(findByStudentId(studentId)));
     }
@@ -60,13 +57,12 @@ public class LearningProgressServiceImpl extends ServiceImpl<LearningProgressMap
     @Override
     @Transactional
     public Result saveStudentLearningProgress(Integer studentId, LearningProgressDTO learningProgressDTO) {
-        UserContextDTO currentUser = currentUser();
-        Teacher teacher = requireTeacher(currentUser);
-        if (!isMatchedStudent(teacher.getId(), studentId)) {
-            return Result.fail("该学生与当前教师未匹配");
+        Integer teacherId = requireTeacher().getId();
+        if (!isMatchedStudent(teacherId, studentId)) {
+            throw AppException.forbidden("该学生与当前教师未匹配");
         }
         if (learningProgressDTO == null || !StringUtils.hasText(learningProgressDTO.getSubject())) {
-            return Result.fail("科目不能为空");
+            throw AppException.badRequest("科目不能为空");
         }
 
         LearningProgress existing = learningProgressMapper.selectOne(
@@ -126,32 +122,5 @@ public class LearningProgressServiceImpl extends ServiceImpl<LearningProgressMap
                         .eq(TeacherStudentMatch::getStudentId, studentId)
                         .eq(TeacherStudentMatch::getStatus, "matched"));
         return count != null && count > 0;
-    }
-
-    private UserContextDTO currentUser() {
-        Object principal = SecurityContextHolder.getContext().getAuthentication() == null
-                ? null
-                : SecurityContextHolder.getContext().getAuthentication().getPrincipal();
-        return principal instanceof UserContextDTO userContextDTO ? userContextDTO : null;
-    }
-
-    private Student requireStudent(UserContextDTO currentUser) {
-        Student student = studentMapper.selectOne(new LambdaQueryWrapper<Student>()
-                .eq(Student::getUserId, currentUser.getUserId())
-                .last("limit 1"));
-        if (student == null) {
-            throw new IllegalStateException("学生信息不存在");
-        }
-        return student;
-    }
-
-    private Teacher requireTeacher(UserContextDTO currentUser) {
-        Teacher teacher = teacherMapper.selectOne(new LambdaQueryWrapper<Teacher>()
-                .eq(Teacher::getUserId, currentUser.getUserId())
-                .last("limit 1"));
-        if (teacher == null) {
-            throw new IllegalStateException("教师信息不存在");
-        }
-        return teacher;
     }
 }

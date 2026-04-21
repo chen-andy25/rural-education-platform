@@ -154,6 +154,7 @@ INSERT INTO resource_shares (
 INSERT INTO system_settings (setting_key, setting_value) VALUES
   ('platform_name', '乡村助学平台'),
   ('ai_recommendation_threshold', '0.75'),
+  ('moderation_bad_words', '傻瓜,笨蛋,白痴,蠢货,滚,去死,垃圾,猪头,脑残,傻逼,操,他妈的,妈的,靠,卧槽,尼玛,TMD,CNM,SB,MD,傻b,煞笔,二货,弱智,神经病,脑瘫,废物'),
   ('resource_review_mode', 'manual'),
   ('chat_retention_days', '180'),
   ('system_notice', '欢迎使用乡村助学平台，请及时完善个人信息。')

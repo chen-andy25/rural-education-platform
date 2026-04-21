@@ -1,19 +1,25 @@
 package com.example.rural_education_platform.service.impl;
 
-import cn.hutool.core.bean.BeanUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.example.rural_education_platform.dto.Result;
-import com.example.rural_education_platform.dto.UserContextDTO;
+import com.example.rural_education_platform.entity.Message;
+import com.example.rural_education_platform.entity.Parent;
+import com.example.rural_education_platform.entity.PsychologicalAssessment;
+import com.example.rural_education_platform.entity.Student;
+import com.example.rural_education_platform.entity.TeacherStudentMatch;
+import com.example.rural_education_platform.mapper.MessageMapper;
+import com.example.rural_education_platform.mapper.ParentMapper;
+import com.example.rural_education_platform.mapper.PsychologicalAssessmentMapper;
+import com.example.rural_education_platform.mapper.StudentMapper;
+import com.example.rural_education_platform.mapper.TeacherStudentMatchMapper;
+import com.example.rural_education_platform.service.ParentDashboardService;
+import com.example.rural_education_platform.service.support.AbstractRoleAwareService;
 import com.example.rural_education_platform.vo.RecentActivityVO;
 import com.example.rural_education_platform.vo.parent.ParentDashboardResponseVO;
 import com.example.rural_education_platform.vo.parent.ParentDashboardStatsVO;
-import com.example.rural_education_platform.entity.*;
-import com.example.rural_education_platform.mapper.*;
-import com.example.rural_education_platform.service.ParentDashboardService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -21,10 +27,8 @@ import java.util.List;
 import java.util.Set;
 
 @Service
-public class ParentDashboardServiceImpl extends ServiceImpl<ParentMapper, Parent> implements ParentDashboardService {
-
-    @Autowired
-    private ParentMapper parentMapper;
+public class ParentDashboardServiceImpl extends AbstractRoleAwareService<ParentMapper, Parent>
+        implements ParentDashboardService {
 
     @Autowired
     private StudentMapper studentMapper;
@@ -38,28 +42,11 @@ public class ParentDashboardServiceImpl extends ServiceImpl<ParentMapper, Parent
     @Autowired
     private MessageMapper messageMapper;
 
-    /**
-     * 获取仪表板数据
-     * 
-     * @return 仪表板数据
-     */
     @Override
+    @Transactional(readOnly = true)
     public Result getDashboardData() {
-        // 获取当前登录用户信息
-        UserContextDTO currentUser = (UserContextDTO) SecurityContextHolder.getContext().getAuthentication()
-                .getPrincipal();
-        if (currentUser == null) {
-            return Result.fail("未登录");
-        }
-
-        // 获取家长信息
-        QueryWrapper<Parent> parentQuery = new QueryWrapper<>();
-        parentQuery.eq("user_id", currentUser.getUserId());
-        Parent parent = parentMapper.selectOne(parentQuery);
-
-        if (parent == null) {
-            return Result.fail("家长信息不存在");
-        }
+        Parent parent = requireParent();
+        Integer currentUserId = currentUser().getUserId();
 
         QueryWrapper<Student> childrenQuery = new QueryWrapper<>();
         childrenQuery.eq("guardian_id", parent.getId());
@@ -111,8 +98,8 @@ public class ParentDashboardServiceImpl extends ServiceImpl<ParentMapper, Parent
 
         List<RecentActivityVO> activities = new ArrayList<>();
         QueryWrapper<Message> messageQuery = new QueryWrapper<>();
-        messageQuery.and(wrapper -> wrapper.eq("sender_id", currentUser.getUserId())
-                .or().eq("receiver_id", currentUser.getUserId()))
+        messageQuery.and(wrapper -> wrapper.eq("sender_id", currentUserId)
+                        .or().eq("receiver_id", currentUserId))
                 .orderByDesc("created_at")
                 .last("LIMIT 5");
         List<Message> recentMessages = messageMapper.selectList(messageQuery);
@@ -155,7 +142,6 @@ public class ParentDashboardServiceImpl extends ServiceImpl<ParentMapper, Parent
         ParentDashboardResponseVO payload = new ParentDashboardResponseVO();
         payload.setStats(stats);
         payload.setActivities(activities);
-
         return Result.ok(payload);
     }
 }

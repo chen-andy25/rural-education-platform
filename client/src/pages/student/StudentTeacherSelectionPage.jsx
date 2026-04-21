@@ -27,8 +27,8 @@ const StudentTeacherSelectionPage = () => {
 
     const requestMatch = async (teacherId) => {
         await api.post('/student/matches/create', {
-            teacherId,
-            requestMessage: '希望获得该教师的学习辅导支持'
+            teacher_id: teacherId,
+            request_message: '希望获得该教师的学习辅导支持'
         });
     };
 

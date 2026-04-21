@@ -24,6 +24,13 @@ public interface SystemSettingService extends IService<SystemSetting> {
     Result updateSettings(Map<String, Object> settings);
 
     /**
+     * 运行时重新加载动态配置
+     *
+     * @return 当前系统设置
+     */
+    Result reloadRuntimeSettings();
+
+    /**
      * 更新系统设置
      * 
      * @param id  设置ID

@@ -5,8 +5,7 @@
 ### 1.1 入口与全局
 - `client/src/main.jsx`：应用启动入口，挂载 Router、样式与根组件。
 - `client/src/App.jsx`：应用根组件。
-- `client/src/index.css`：基础样式入口。
-- `client/src/styles/global.css`：全局样式。
+- `client/src/styles/global.css`：全局样式（应用唯一 CSS 入口）。
 - `client/src/styles/variables.css`：主题变量与设计令牌。
 
 ### 1.2 API / Store / Hooks / Realtime
@@ -67,14 +66,14 @@
 - `backend/src/main/java/com/example/rural_education_platform/service/MessageService.java`：消息、会话与实时刷新编排。
 - `backend/src/main/java/com/example/rural_education_platform/service/FileStorageService.java`：上传目录与文件存储。
 - `backend/src/main/java/com/example/rural_education_platform/service/ContentModerationService.java`：内容审核能力。
-- `backend/src/main/java/com/example/rural_education_platform/service/imp/*`：基于 MyBatis-Plus 的实体服务实现。
+- `backend/src/main/java/com/example/rural_education_platform/service/impl/*`：基于 MyBatis-Plus 的实体服务实现。
 
 ### 2.5 数据访问与模型
 - `backend/src/main/java/com/example/rural_education_platform/mapper/*`：MyBatis-Plus Mapper。
 - `backend/src/main/resources/mapper/*`：MyBatis 自定义 SQL。
 - `backend/src/main/java/com/example/rural_education_platform/entity/*`：用户、教师、学生、家长、消息、匹配、资源、学习进度、refresh token 等实体。
-- `backend/src/main/java/com/example/rural_education_platform/DTO/*`：请求 DTO、统一响应 `Result`。
-- `backend/src/main/java/com/example/rural_education_platform/VO/*`：聚合视图对象。
+- `backend/src/main/java/com/example/rural_education_platform/dto/*`：请求 DTO、统一响应 `Result`。
+- `backend/src/main/java/com/example/rural_education_platform/vo/*`：聚合视图对象。
 - `backend/src/main/java/com/example/rural_education_platform/util/*`：JWT、密码、用户上下文等工具。
 - `backend/src/main/java/com/example/rural_education_platform/exception/*`：统一异常与错误映射。
 

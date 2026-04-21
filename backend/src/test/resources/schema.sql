@@ -18,7 +18,7 @@ CREATE TABLE users (
   role VARCHAR(20) NOT NULL,
   name VARCHAR(100) NOT NULL,
   phone VARCHAR(20),
-  email VARCHAR(100),
+  email VARCHAR(100) UNIQUE,
   gender VARCHAR(10),
   birth_date TIMESTAMP NULL,
   qq VARCHAR(20),
@@ -161,6 +161,8 @@ CREATE TABLE auth_refresh_tokens (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_auth_tokens_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
+
+CREATE INDEX idx_auth_tokens_expires_at ON auth_refresh_tokens (expires_at);
 
 CREATE TABLE system_settings (
   id INT AUTO_INCREMENT PRIMARY KEY,

@@ -16,6 +16,7 @@ spring:
   jackson:
     date-format: yyyy-MM-dd HH:mm:ss
     time-zone: Asia/Shanghai
+    property-naming-strategy: SNAKE_CASE
     serialization:
       write-dates-as-timestamps: false
 
@@ -52,7 +53,7 @@ app:
     chat-send: ${APP_RATE_LIMIT_CHAT_SEND:30/1m}
     ai: ${APP_RATE_LIMIT_AI:20/1m}
   moderation:
-    bad-words: ${APP_MODERATION_BAD_WORDS:傻瓜,笨蛋,白痴,蠢货,滚,去死,垃圾,猪头,脑残,傻逼,操,他妈的,妈的,靠,卧槽,尼玛,TMD,CNM,SB,MD,傻b,煞笔,二货,弱智,神经病,脑瘫,废物}
+    default-bad-words: ${APP_MODERATION_DEFAULT_BAD_WORDS:}
   ai:
     enabled: ${AI_ENABLED:false}
     api-key: ${AI_API_KEY:}
@@ -79,5 +80,5 @@ file:
 
 logging:
   level:
-    com.example.rural_education_platform: DEBUG
-    org.springframework.security: DEBUG
+    com.example.rural_education_platform: INFO
+    org.springframework.security: INFO

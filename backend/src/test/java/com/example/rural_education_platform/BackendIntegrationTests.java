@@ -1,5 +1,9 @@
 package com.example.rural_education_platform;
 
+import com.example.rural_education_platform.dto.LoginDTO;
+import com.example.rural_education_platform.exception.AppException;
+import com.example.rural_education_platform.service.AuthRefreshTokenService;
+import com.example.rural_education_platform.vo.LoginResponseVO;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.Cookie;
@@ -15,6 +19,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -34,6 +39,9 @@ class BackendIntegrationTests {
     @Autowired
     private ObjectMapper objectMapper;
 
+    @Autowired
+    private AuthRefreshTokenService authRefreshTokenService;
+
     @Test
     void loginRefreshAndMeFlowWorks() throws Exception {
         AuthSession session = login("student1", "123456");
@@ -52,13 +60,35 @@ class BackendIntegrationTests {
     }
 
     @Test
+    void refreshTokenReuseDetectionRevokesEntireFamily() {
+        LoginDTO loginDTO = new LoginDTO();
+        loginDTO.setUsername("student1");
+        loginDTO.setPassword("123456");
+
+        LoginResponseVO initialLogin = (LoginResponseVO) authRefreshTokenService.login(loginDTO).getData();
+        String initialToken = initialLogin.getToken();
+        LoginResponseVO rotatedLogin = (LoginResponseVO) authRefreshTokenService.refreshToken(initialToken).getData();
+        String rotatedToken = rotatedLogin.getToken();
+
+        assertThat(rotatedToken).isNotEqualTo(initialToken);
+
+        assertThatThrownBy(() -> authRefreshTokenService.refreshToken(initialToken))
+                .isInstanceOf(AppException.class)
+                .satisfies((exception) -> assertThat(((AppException) exception).getErrorCode()).isEqualTo("AUTH_REFRESH_REUSE_DETECTED"));
+
+        assertThatThrownBy(() -> authRefreshTokenService.refreshToken(rotatedToken))
+                .isInstanceOf(AppException.class)
+                .satisfies((exception) -> assertThat(((AppException) exception).getErrorCode()).isEqualTo("AUTH_REFRESH_REUSE_DETECTED"));
+    }
+
+    @Test
     void studentTeacherParentMatchFlowReachesMatched() throws Exception {
         AuthSession studentSession = login("student1", "123456");
         MvcResult createResult = mockMvc.perform(post("/student/matches/create")
                         .header(HttpHeaders.AUTHORIZATION, bearer(studentSession.accessToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"teacherId":2,"requestMessage":"希望获得英语辅导"}
+                                {"teacher_id":2,"request_message":"希望获得英语辅导"}
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
@@ -89,6 +119,43 @@ class BackendIntegrationTests {
     }
 
     @Test
+    void matchStateMachineSupportsTeacherStudentParentTransitions() throws Exception {
+        AuthSession teacherSession = login("teacher2", "123456");
+        MvcResult createResult = mockMvc.perform(post("/teacher/matches")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(teacherSession.accessToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"student_id":1,"request_message":"老师主动发起辅导邀请"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.status").value("pending"))
+                .andReturn();
+
+        int matchId = readJson(createResult).path("data").path("id").asInt();
+
+        AuthSession studentSession = login("student1", "123456");
+        mockMvc.perform(put("/student/matches/" + matchId + "/status")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(studentSession.accessToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"approved":true}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("pending_parent"));
+
+        AuthSession parentSession = login("parent1", "123456");
+        mockMvc.perform(patch("/parent/matches/" + matchId)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(parentSession.accessToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"approved":false}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("rejected"));
+    }
+
+    @Test
     void studentChatSendAppliesModeration() throws Exception {
         AuthSession studentSession = login("student1", "123456");
 
@@ -96,7 +163,7 @@ class BackendIntegrationTests {
                         .header(HttpHeaders.AUTHORIZATION, bearer(studentSession.accessToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"receiverId":2,"message":"你这个傻瓜"}
+                                {"receiver_id":2,"message":"你这个傻瓜"}
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
@@ -114,7 +181,7 @@ class BackendIntegrationTests {
                         .header(HttpHeaders.AUTHORIZATION, bearer(teacherSession.accessToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"studentIds":[1]}
+                                {"student_ids":[1]}
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true));
@@ -139,7 +206,7 @@ class BackendIntegrationTests {
                 .andExpect(jsonPath("$.data.list[0].username").isNotEmpty())
                 .andExpect(jsonPath("$.data.list[0].is_enabled").exists())
                 .andExpect(jsonPath("$.data.pagination.page").value(1))
-                .andExpect(jsonPath("$.data.pagination.pageSize").value(10));
+                .andExpect(jsonPath("$.data.pagination.page_size").value(10));
 
         mockMvc.perform(patch("/admin/users/5/status")
                         .header(HttpHeaders.AUTHORIZATION, bearer(adminSession.accessToken))
@@ -202,11 +269,11 @@ class BackendIntegrationTests {
                         .header(HttpHeaders.AUTHORIZATION, bearer(teacherSession.accessToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.data.totalStudents").value(1))
-                .andExpect(jsonPath("$.data.pendingMatches").value(0))
-                .andExpect(jsonPath("$.data.completedAssessments").value(0))
-                .andExpect(jsonPath("$.data.resourcesCount").value(1))
-                .andExpect(jsonPath("$.data.unreadMessages").value(1));
+                .andExpect(jsonPath("$.data.total_students").value(1))
+                .andExpect(jsonPath("$.data.pending_matches").value(0))
+                .andExpect(jsonPath("$.data.completed_assessments").value(0))
+                .andExpect(jsonPath("$.data.resources_count").value(1))
+                .andExpect(jsonPath("$.data.unread_messages").value(1));
     }
 
     @Test
@@ -219,11 +286,11 @@ class BackendIntegrationTests {
                         .header(HttpHeaders.AUTHORIZATION, bearer(parentSession.accessToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.data.stats.totalChildren").value(1))
-                .andExpect(jsonPath("$.data.stats.matchedTeachers").value(1))
-                .andExpect(jsonPath("$.data.stats.pendingMatches").value(0))
-                .andExpect(jsonPath("$.data.stats.assessmentCount").value(1))
-                .andExpect(jsonPath("$.data.stats.latestAssessmentDate").value("2026-04-18 09:30:00"));
+                .andExpect(jsonPath("$.data.stats.total_children").value(1))
+                .andExpect(jsonPath("$.data.stats.matched_teachers").value(1))
+                .andExpect(jsonPath("$.data.stats.pending_matches").value(0))
+                .andExpect(jsonPath("$.data.stats.assessment_count").value(1))
+                .andExpect(jsonPath("$.data.stats.latest_assessment_date").value("2026-04-18 09:30:00"));
     }
 
     @Test
@@ -332,7 +399,7 @@ class BackendIntegrationTests {
                         .header(HttpHeaders.AUTHORIZATION, bearer(teacherSession.accessToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"studentId":%d,"score":%s,"comments":"%s","recommendations":"%s","assessmentDate":"%s"}
+                                {"student_id":%d,"score":%s,"comments":"%s","recommendations":"%s","assessment_date":"%s"}
                                 """.formatted(studentId, score, comments, recommendations, assessmentDate)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true));
@@ -343,7 +410,7 @@ class BackendIntegrationTests {
                         .header(HttpHeaders.AUTHORIZATION, bearer(studentSession.accessToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"teacherId":%d,"requestMessage":"%s"}
+                                {"teacher_id":%d,"request_message":"%s"}
                                 """.formatted(teacherId, requestMessage)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
@@ -355,7 +422,7 @@ class BackendIntegrationTests {
                         .header(HttpHeaders.AUTHORIZATION, bearer(studentSession.accessToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"receiverId":%d,"message":"%s"}
+                                {"receiver_id":%d,"message":"%s"}
                                 """.formatted(receiverId, message)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true));

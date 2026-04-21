@@ -3,14 +3,12 @@ package com.example.rural_education_platform.service.impl;
 import cn.hutool.core.bean.BeanUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.example.rural_education_platform.dto.CreateMatchDTO;
 import com.example.rural_education_platform.dto.MatchDTO;
 import com.example.rural_education_platform.dto.Result;
 import com.example.rural_education_platform.dto.StudentDTO;
 import com.example.rural_education_platform.dto.TeacherDTO;
 import com.example.rural_education_platform.dto.UpdateMatchStatusDTO;
-import com.example.rural_education_platform.dto.UserContextDTO;
 import com.example.rural_education_platform.dto.UserDTO;
 import com.example.rural_education_platform.vo.AIRecommendationVO;
 import com.example.rural_education_platform.entity.AIRecommendation;
@@ -27,8 +25,8 @@ import com.example.rural_education_platform.mapper.TeacherMapper;
 import com.example.rural_education_platform.mapper.TeacherStudentMatchMapper;
 import com.example.rural_education_platform.mapper.UserMapper;
 import com.example.rural_education_platform.service.TeacherStudentMatchService;
+import com.example.rural_education_platform.service.support.AbstractRoleAwareService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -46,7 +44,7 @@ import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
-public class TeacherStudentMatchServiceImpl extends ServiceImpl<TeacherStudentMatchMapper, TeacherStudentMatch>
+public class TeacherStudentMatchServiceImpl extends AbstractRoleAwareService<TeacherStudentMatchMapper, TeacherStudentMatch>
         implements TeacherStudentMatchService {
 
     private static final List<String> ACTIVE_STATUSES = List.of("pending", "pending_parent", "matched");
@@ -61,115 +59,107 @@ public class TeacherStudentMatchServiceImpl extends ServiceImpl<TeacherStudentMa
     @Override
     @Transactional(readOnly = true)
     public Result getAIRecommendations() {
-        UserContextDTO currentUser = currentUser();
-
-        if (isRole(currentUser, "student")) {
-            Student student = requireStudent(currentUser);
-            List<AIRecommendation> recommendations = aiRecommendationMapper.selectList(
-                    new LambdaQueryWrapper<AIRecommendation>()
-                            .eq(AIRecommendation::getStudentId, student.getId())
-                            .orderByDesc(AIRecommendation::getCreatedAt));
-            return Result.ok(toAIRecommendationVOs(recommendations));
-        }
-
-        if (isRole(currentUser, "teacher")) {
-            Teacher teacher = requireTeacher(currentUser);
-            List<AIRecommendation> recommendations = aiRecommendationMapper.selectList(
-                    new LambdaQueryWrapper<AIRecommendation>()
-                            .eq(AIRecommendation::getRecommendedTeacherId, teacher.getId())
-                            .orderByDesc(AIRecommendation::getCreatedAt));
-            return Result.ok(toAIRecommendationVOs(recommendations));
-        }
-
-        throw AppException.forbidden("当前角色不支持 AI 推荐");
+        return switch (currentRole()) {
+            case "student" -> {
+                Student student = requireStudent();
+                List<AIRecommendation> recommendations = aiRecommendationMapper.selectList(
+                        new LambdaQueryWrapper<AIRecommendation>()
+                                .eq(AIRecommendation::getStudentId, student.getId())
+                                .orderByDesc(AIRecommendation::getCreatedAt));
+                yield Result.ok(toAIRecommendationVOs(recommendations));
+            }
+            case "teacher" -> {
+                Teacher teacher = requireTeacher();
+                List<AIRecommendation> recommendations = aiRecommendationMapper.selectList(
+                        new LambdaQueryWrapper<AIRecommendation>()
+                                .eq(AIRecommendation::getRecommendedTeacherId, teacher.getId())
+                                .orderByDesc(AIRecommendation::getCreatedAt));
+                yield Result.ok(toAIRecommendationVOs(recommendations));
+            }
+            default -> throw AppException.forbidden("当前角色不支持 AI 推荐");
+        };
     }
 
     @Override
     @Transactional(readOnly = true)
     public Result getMatchCandidates(String keyword) {
-        UserContextDTO currentUser = currentUser();
+        return switch (currentRole()) {
+            case "student" -> {
+                Student student = requireStudent();
+                Set<Integer> activeTeacherIds = teacherStudentMatchMapper.selectList(
+                        new LambdaQueryWrapper<TeacherStudentMatch>()
+                                .eq(TeacherStudentMatch::getStudentId, student.getId())
+                                .in(TeacherStudentMatch::getStatus, ACTIVE_STATUSES))
+                        .stream()
+                        .map(TeacherStudentMatch::getTeacherId)
+                        .collect(Collectors.toSet());
 
-        if (isRole(currentUser, "student")) {
-            Student student = requireStudent(currentUser);
-            Set<Integer> activeTeacherIds = teacherStudentMatchMapper.selectList(
-                    new LambdaQueryWrapper<TeacherStudentMatch>()
-                            .eq(TeacherStudentMatch::getStudentId, student.getId())
-                            .in(TeacherStudentMatch::getStatus, ACTIVE_STATUSES))
-                    .stream()
-                    .map(TeacherStudentMatch::getTeacherId)
-                    .collect(Collectors.toSet());
+                List<Teacher> teachers = teacherMapper.selectList(new QueryWrapper<>());
+                List<TeacherDTO> candidates = assembleTeacherDTOs(teachers).stream()
+                        .filter(dto -> dto.getId() == null || !activeTeacherIds.contains(dto.getId()))
+                        .filter(dto -> {
+                            if (!StringUtils.hasText(keyword)) {
+                                return true;
+                            }
+                            UserDTO user = dto.getUser();
+                            return matchesKeyword(keyword,
+                                    user == null ? null : user.getName(),
+                                    user == null ? null : user.getUsername(),
+                                    dto.getSubject());
+                        })
+                        .collect(Collectors.toList());
+                yield Result.ok(candidates);
+            }
+            case "teacher" -> {
+                Teacher teacher = requireTeacher();
+                Set<Integer> activeStudentIds = teacherStudentMatchMapper.selectList(
+                        new LambdaQueryWrapper<TeacherStudentMatch>()
+                                .eq(TeacherStudentMatch::getTeacherId, teacher.getId())
+                                .in(TeacherStudentMatch::getStatus, ACTIVE_STATUSES))
+                        .stream()
+                        .map(TeacherStudentMatch::getStudentId)
+                        .collect(Collectors.toSet());
 
-            List<Teacher> teachers = teacherMapper.selectList(new QueryWrapper<>());
-            List<TeacherDTO> candidates = assembleTeacherDTOs(teachers).stream()
-                    .filter(dto -> dto.getId() == null || !activeTeacherIds.contains(dto.getId()))
-                    .filter(dto -> {
-                        if (!StringUtils.hasText(keyword)) {
-                            return true;
-                        }
-                        UserDTO user = dto.getUser();
-                        return matchesKeyword(keyword,
-                                user == null ? null : user.getName(),
-                                user == null ? null : user.getUsername(),
-                                dto.getSubject());
-                    })
-                    .collect(Collectors.toList());
-            return Result.ok(candidates);
-        }
-
-        if (isRole(currentUser, "teacher")) {
-            Teacher teacher = requireTeacher(currentUser);
-            Set<Integer> activeStudentIds = teacherStudentMatchMapper.selectList(
-                    new LambdaQueryWrapper<TeacherStudentMatch>()
-                            .eq(TeacherStudentMatch::getTeacherId, teacher.getId())
-                            .in(TeacherStudentMatch::getStatus, ACTIVE_STATUSES))
-                    .stream()
-                    .map(TeacherStudentMatch::getStudentId)
-                    .collect(Collectors.toSet());
-
-            List<Student> students = studentMapper.selectList(new QueryWrapper<>());
-            List<StudentDTO> candidates = assembleStudentDTOs(students).stream()
-                    .filter(dto -> dto.getId() == null || !activeStudentIds.contains(dto.getId()))
-                    .filter(dto -> {
-                        if (!StringUtils.hasText(keyword)) {
-                            return true;
-                        }
-                        UserDTO user = dto.getUser();
-                        return matchesKeyword(keyword,
-                                user == null ? null : user.getName(),
-                                user == null ? null : user.getUsername(),
-                                dto.getGrade(),
-                                dto.getSchool());
-                    })
-                    .collect(Collectors.toList());
-            return Result.ok(candidates);
-        }
-
-        throw AppException.forbidden("当前角色不支持候选匹配查询");
+                List<Student> students = studentMapper.selectList(new QueryWrapper<>());
+                List<StudentDTO> candidates = assembleStudentDTOs(students).stream()
+                        .filter(dto -> dto.getId() == null || !activeStudentIds.contains(dto.getId()))
+                        .filter(dto -> {
+                            if (!StringUtils.hasText(keyword)) {
+                                return true;
+                            }
+                            UserDTO user = dto.getUser();
+                            return matchesKeyword(keyword,
+                                    user == null ? null : user.getName(),
+                                    user == null ? null : user.getUsername(),
+                                    dto.getGrade(),
+                                    dto.getSchool());
+                        })
+                        .collect(Collectors.toList());
+                yield Result.ok(candidates);
+            }
+            default -> throw AppException.forbidden("当前角色不支持候选匹配查询");
+        };
     }
 
     @Override
     @Transactional(readOnly = true)
     public Result getMatches(String status) {
-        UserContextDTO currentUser = currentUser();
         QueryWrapper<TeacherStudentMatch> queryWrapper = new QueryWrapper<>();
 
-        if (isRole(currentUser, "teacher")) {
-            Teacher teacher = requireTeacher(currentUser);
-            queryWrapper.eq("teacher_id", teacher.getId());
-        } else if (isRole(currentUser, "student")) {
-            Student student = requireStudent(currentUser);
-            queryWrapper.eq("student_id", student.getId());
-        } else if (isRole(currentUser, "parent")) {
-            Parent parent = requireParent(currentUser);
-            List<Student> children = studentMapper.selectList(new LambdaQueryWrapper<Student>()
-                    .eq(Student::getGuardianId, parent.getId()));
-            if (children.isEmpty()) {
-                return Result.ok(new ArrayList<>());
+        switch (currentRole()) {
+            case "teacher" -> queryWrapper.eq("teacher_id", requireTeacher().getId());
+            case "student" -> queryWrapper.eq("student_id", requireStudent().getId());
+            case "parent" -> {
+                Parent parent = requireParent();
+                List<Student> children = studentMapper.selectList(new LambdaQueryWrapper<Student>()
+                        .eq(Student::getGuardianId, parent.getId()));
+                if (children.isEmpty()) {
+                    return Result.ok(new ArrayList<>());
+                }
+                List<Integer> childIds = children.stream().map(Student::getId).collect(Collectors.toList());
+                queryWrapper.in("student_id", childIds);
             }
-            List<Integer> childIds = children.stream().map(Student::getId).collect(Collectors.toList());
-            queryWrapper.in("student_id", childIds);
-        } else {
-            throw AppException.forbidden("当前角色不支持匹配查询");
+            default -> throw AppException.forbidden("当前角色不支持匹配查询");
         }
 
         if (StringUtils.hasText(status)) {
@@ -184,52 +174,53 @@ public class TeacherStudentMatchServiceImpl extends ServiceImpl<TeacherStudentMa
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Result createMatch(CreateMatchDTO createMatchDTO) {
-        UserContextDTO currentUser = currentUser();
         TeacherStudentMatch match = new TeacherStudentMatch();
         match.setCreatedAt(new Date());
         match.setUpdatedAt(new Date());
         match.setRequestMessage(trimToNull(createMatchDTO == null ? null : createMatchDTO.getRequestMessage()));
 
-        if (isRole(currentUser, "student")) {
-            Student student = requireStudent(currentUser);
-            if (createMatchDTO == null || createMatchDTO.getTeacherId() == null) {
-                throw AppException.badRequest("教师 ID 不能为空");
+        switch (currentRole()) {
+            case "student" -> {
+                Student student = requireStudent();
+                if (createMatchDTO == null || createMatchDTO.getTeacherId() == null) {
+                    throw AppException.badRequest("教师 ID 不能为空");
+                }
+                Teacher teacher = teacherMapper.selectById(createMatchDTO.getTeacherId());
+                if (teacher == null || !isEnabledUser(teacher.getUserId())) {
+                    throw AppException.notFound("教师不存在");
+                }
+                if (hasActiveMatch(teacher.getId(), student.getId())) {
+                    throw AppException.conflict("已存在该匹配或匹配正在处理中");
+                }
+                match.setTeacherId(teacher.getId());
+                match.setStudentId(student.getId());
+                match.setRequesterType("student");
+                match.setStatus("pending");
+                match.setTeacherConfirm(false);
+                match.setStudentConfirm(true);
+                match.setParentConfirm(!requiresParentApproval(student));
             }
-            Teacher teacher = teacherMapper.selectById(createMatchDTO.getTeacherId());
-            if (teacher == null || !isEnabledUser(teacher.getUserId())) {
-                throw AppException.notFound("教师不存在");
+            case "teacher" -> {
+                Teacher teacher = requireTeacher();
+                if (createMatchDTO == null || createMatchDTO.getStudentId() == null) {
+                    throw AppException.badRequest("学生 ID 不能为空");
+                }
+                Student student = studentMapper.selectById(createMatchDTO.getStudentId());
+                if (student == null || !isEnabledUser(student.getUserId())) {
+                    throw AppException.notFound("学生不存在");
+                }
+                if (hasActiveMatch(teacher.getId(), student.getId())) {
+                    throw AppException.conflict("已存在该匹配或匹配正在处理中");
+                }
+                match.setTeacherId(teacher.getId());
+                match.setStudentId(student.getId());
+                match.setRequesterType("teacher");
+                match.setStatus("pending");
+                match.setTeacherConfirm(true);
+                match.setStudentConfirm(false);
+                match.setParentConfirm(!requiresParentApproval(student));
             }
-            if (hasActiveMatch(teacher.getId(), student.getId())) {
-                throw AppException.conflict("已存在该匹配或匹配正在处理中");
-            }
-            match.setTeacherId(teacher.getId());
-            match.setStudentId(student.getId());
-            match.setRequesterType("student");
-            match.setStatus("pending");
-            match.setTeacherConfirm(false);
-            match.setStudentConfirm(true);
-            match.setParentConfirm(!requiresParentApproval(student));
-        } else if (isRole(currentUser, "teacher")) {
-            Teacher teacher = requireTeacher(currentUser);
-            if (createMatchDTO == null || createMatchDTO.getStudentId() == null) {
-                throw AppException.badRequest("学生 ID 不能为空");
-            }
-            Student student = studentMapper.selectById(createMatchDTO.getStudentId());
-            if (student == null || !isEnabledUser(student.getUserId())) {
-                throw AppException.notFound("学生不存在");
-            }
-            if (hasActiveMatch(teacher.getId(), student.getId())) {
-                throw AppException.conflict("已存在该匹配或匹配正在处理中");
-            }
-            match.setTeacherId(teacher.getId());
-            match.setStudentId(student.getId());
-            match.setRequesterType("teacher");
-            match.setStatus("pending");
-            match.setTeacherConfirm(true);
-            match.setStudentConfirm(false);
-            match.setParentConfirm(!requiresParentApproval(student));
-        } else {
-            throw AppException.forbidden("当前角色不支持发起匹配");
+            default -> throw AppException.forbidden("当前角色不支持发起匹配");
         }
 
         teacherStudentMatchMapper.insert(match);
@@ -244,15 +235,15 @@ public class TeacherStudentMatchServiceImpl extends ServiceImpl<TeacherStudentMa
             throw AppException.notFound("匹配不存在");
         }
 
-        UserContextDTO currentUser = currentUser();
+        String role = currentRole();
         Student student = studentMapper.selectById(match.getStudentId());
         if (student == null) {
             throw AppException.notFound("学生不存在");
         }
 
         boolean approved = isApproved(updateMatchStatusDTO);
-        if (isRole(currentUser, "teacher")) {
-            Teacher teacher = requireTeacher(currentUser);
+        if ("teacher".equals(role)) {
+            Teacher teacher = requireTeacher();
             if (!teacher.getId().equals(match.getTeacherId())) {
                 throw AppException.forbidden("无权操作该匹配");
             }
@@ -262,8 +253,8 @@ public class TeacherStudentMatchServiceImpl extends ServiceImpl<TeacherStudentMa
             } else {
                 markRejected(match, "teacher");
             }
-        } else if (isRole(currentUser, "student")) {
-            if (!student.getUserId().equals(currentUser.getUserId())) {
+        } else if ("student".equals(role)) {
+            if (!student.getUserId().equals(currentUser().getUserId())) {
                 throw AppException.forbidden("无权操作该匹配");
             }
             if (approved) {
@@ -289,8 +280,7 @@ public class TeacherStudentMatchServiceImpl extends ServiceImpl<TeacherStudentMa
             throw AppException.notFound("匹配不存在");
         }
 
-        UserContextDTO currentUser = currentUser();
-        Parent parent = requireParent(currentUser);
+        Parent parent = requireParent();
         Student student = studentMapper.selectById(match.getStudentId());
         if (student == null || student.getGuardianId() == null || !student.getGuardianId().equals(parent.getId())) {
             throw AppException.forbidden("无权审批该匹配");
@@ -489,46 +479,6 @@ public class TeacherStudentMatchServiceImpl extends ServiceImpl<TeacherStudentMa
         return result;
     }
 
-    private UserContextDTO currentUser() {
-        Object principal = SecurityContextHolder.getContext().getAuthentication() == null
-                ? null
-                : SecurityContextHolder.getContext().getAuthentication().getPrincipal();
-        if (principal instanceof UserContextDTO ctx && ctx.getUserId() != null) {
-            return ctx;
-        }
-        throw AppException.unauthorized("Authentication required", "AUTH_REQUIRED");
-    }
-
-    private Teacher requireTeacher(UserContextDTO currentUser) {
-        Teacher teacher = teacherMapper.selectOne(new LambdaQueryWrapper<Teacher>()
-                .eq(Teacher::getUserId, currentUser.getUserId())
-                .last("limit 1"));
-        if (teacher == null) {
-            throw AppException.notFound("教师信息不存在");
-        }
-        return teacher;
-    }
-
-    private Student requireStudent(UserContextDTO currentUser) {
-        Student student = studentMapper.selectOne(new LambdaQueryWrapper<Student>()
-                .eq(Student::getUserId, currentUser.getUserId())
-                .last("limit 1"));
-        if (student == null) {
-            throw AppException.notFound("学生信息不存在");
-        }
-        return student;
-    }
-
-    private Parent requireParent(UserContextDTO currentUser) {
-        Parent parent = parentMapper.selectOne(new LambdaQueryWrapper<Parent>()
-                .eq(Parent::getUserId, currentUser.getUserId())
-                .last("limit 1"));
-        if (parent == null) {
-            throw AppException.notFound("家长信息不存在");
-        }
-        return parent;
-    }
-
     private boolean isApproved(UpdateMatchStatusDTO updateMatchStatusDTO) {
         if (updateMatchStatusDTO == null) {
             return true;
@@ -550,10 +500,6 @@ public class TeacherStudentMatchServiceImpl extends ServiceImpl<TeacherStudentMa
     private boolean isEnabledUser(Integer userId) {
         User user = userMapper.selectById(userId);
         return user != null && Boolean.TRUE.equals(user.getIsEnabled());
-    }
-
-    private boolean isRole(UserContextDTO currentUser, String role) {
-        return currentUser != null && role.equalsIgnoreCase(currentUser.getRole());
     }
 
     private boolean matchesKeyword(String keyword, String... fields) {

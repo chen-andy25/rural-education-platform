@@ -1,5 +1,6 @@
 package com.example.rural_education_platform.util;
 
+import com.example.rural_education_platform.exception.AppException;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtException;
@@ -108,13 +109,13 @@ public class JwtUtil {
 
     private void validateSecret(String secret) {
         if (secret == null || secret.isBlank()) {
-            throw new IllegalStateException("JWT_SECRET must be configured before the application starts");
+            throw AppException.internal("JWT_SECRET must be configured before the application starts");
         }
         if (LEGACY_PLACEHOLDER.equals(secret)) {
-            throw new IllegalStateException("JWT_SECRET must not use the legacy placeholder value");
+            throw AppException.internal("JWT_SECRET must not use the legacy placeholder value");
         }
         if (secret.length() < 32) {
-            throw new IllegalStateException("JWT_SECRET must be at least 32 characters long");
+            throw AppException.internal("JWT_SECRET must be at least 32 characters long");
         }
     }
 }

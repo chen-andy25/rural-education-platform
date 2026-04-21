@@ -126,6 +126,7 @@ D:\rural-education-platform\backend\src\main\java\com\example\rural_education_pl
 D:\rural-education-platform\backend\src\main\java\com\example\rural_education_platform\service\PsychologicalAssessmentService.java
 D:\rural-education-platform\backend\src\main\java\com\example\rural_education_platform\service\ResourceShareService.java
 D:\rural-education-platform\backend\src\main\java\com\example\rural_education_platform\service\StudentService.java
+D:\rural-education-platform\backend\src\main\java\com\example\rural_education_platform\service\support\AbstractRoleAwareService.java
 D:\rural-education-platform\backend\src\main\java\com\example\rural_education_platform\service\SystemSettingService.java
 D:\rural-education-platform\backend\src\main\java\com\example\rural_education_platform\service\TeacherDashboardService.java
 D:\rural-education-platform\backend\src\main\java\com\example\rural_education_platform\service\TeacherStudentMatchService.java

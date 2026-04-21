@@ -4,6 +4,7 @@ import com.example.rural_education_platform.dto.ResourceShareRequestDTO;
 import com.example.rural_education_platform.dto.Result;
 import com.example.rural_education_platform.service.ResourceShareService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -19,11 +20,13 @@ public class ResourceShareController {
     private ResourceShareService resourceShareService;
 
     @GetMapping("/my")
+    @PreAuthorize("hasRole('STUDENT')")
     public Result getMySharedResources() {
         return resourceShareService.getMySharedResources();
     }
 
     @PostMapping("/resource/{resourceId}")
+    @PreAuthorize("hasRole('TEACHER')")
     public Result shareResource(
             @PathVariable Integer resourceId,
             @RequestBody ResourceShareRequestDTO requestDTO) {
@@ -31,6 +34,7 @@ public class ResourceShareController {
     }
 
     @PostMapping("/resource/{resourceId}/to-matched")
+    @PreAuthorize("hasRole('TEACHER')")
     public Result shareResourceToMatchedStudents(@PathVariable Integer resourceId) {
         return resourceShareService.shareResourceToMatchedStudents(resourceId);
     }

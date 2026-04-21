@@ -4,13 +4,24 @@ import cn.hutool.core.bean.BeanUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.example.rural_education_platform.dto.*;
-import com.example.rural_education_platform.entity.*;
-import com.example.rural_education_platform.mapper.*;
+import com.example.rural_education_platform.dto.BindChildDTO;
+import com.example.rural_education_platform.dto.PageDTO;
+import com.example.rural_education_platform.dto.Result;
+import com.example.rural_education_platform.dto.StudentDTO;
+import com.example.rural_education_platform.dto.UpdateChildDTO;
+import com.example.rural_education_platform.dto.UserDTO;
+import com.example.rural_education_platform.entity.Parent;
+import com.example.rural_education_platform.entity.Student;
+import com.example.rural_education_platform.entity.TeacherStudentMatch;
+import com.example.rural_education_platform.entity.User;
+import com.example.rural_education_platform.exception.AppException;
+import com.example.rural_education_platform.mapper.ParentMapper;
+import com.example.rural_education_platform.mapper.StudentMapper;
+import com.example.rural_education_platform.mapper.TeacherStudentMatchMapper;
+import com.example.rural_education_platform.mapper.UserMapper;
 import com.example.rural_education_platform.service.ParentChildrenService;
+import com.example.rural_education_platform.service.support.AbstractRoleAwareService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -22,7 +33,8 @@ import java.util.List;
 import java.util.Map;
 
 @Service
-public class ParentChildrenServiceImpl extends ServiceImpl<StudentMapper, Student> implements ParentChildrenService {
+public class ParentChildrenServiceImpl extends AbstractRoleAwareService<StudentMapper, Student>
+        implements ParentChildrenService {
 
     @Autowired
     private StudentMapper studentMapper;
@@ -36,31 +48,10 @@ public class ParentChildrenServiceImpl extends ServiceImpl<StudentMapper, Studen
     @Autowired
     private TeacherStudentMatchMapper teacherStudentMatchMapper;
 
-    /**
-     * 获取孩子列表
-     * 
-     * @param keyword  搜索关键词
-     * @param page     页码
-     * @param pageSize 每页数量
-     * @return 分页的孩子列表
-     */
     @Override
+    @Transactional(readOnly = true)
     public Result getChildren(String keyword, Integer page, Integer pageSize) {
-        // 获取当前登录用户信息
-        UserContextDTO currentUser = (UserContextDTO) SecurityContextHolder.getContext().getAuthentication()
-                .getPrincipal();
-        if (currentUser == null) {
-            return Result.fail("未登录");
-        }
-
-        // 获取家长信息
-        QueryWrapper<Parent> parentQuery = new QueryWrapper<>();
-        parentQuery.eq("user_id", currentUser.getUserId());
-        Parent parent = parentMapper.selectOne(parentQuery);
-
-        if (parent == null) {
-            return Result.fail("家长信息不存在");
-        }
+        Parent parent = requireParent();
 
         Page<Student> studentPage = new Page<>(page != null ? page : 1, pageSize != null ? pageSize : 10);
         QueryWrapper<Student> studentQuery = new QueryWrapper<>();
@@ -122,65 +113,36 @@ public class ParentChildrenServiceImpl extends ServiceImpl<StudentMapper, Studen
         return Result.ok(pageDTO);
     }
 
-    /**
-     * 绑定孩子
-     * 
-     * @param bindChildDTO 绑定孩子的DTO
-     * @return 绑定后的学生信息
-     */
     @Override
     @Transactional
     public Result bindChild(BindChildDTO bindChildDTO) {
-        // 获取当前登录用户信息
-        UserContextDTO currentUser = (UserContextDTO) SecurityContextHolder.getContext().getAuthentication()
-                .getPrincipal();
-        if (currentUser == null) {
-            return Result.fail("未登录");
-        }
+        Parent parent = requireParent();
 
-        // 获取家长信息
-        QueryWrapper<Parent> parentQuery = new QueryWrapper<>();
-        parentQuery.eq("user_id", currentUser.getUserId());
-        Parent parent = parentMapper.selectOne(parentQuery);
-
-        if (parent == null) {
-            return Result.fail("家长信息不存在");
-        }
-
-        // 根据用户名、姓名和角色查找用户
         QueryWrapper<User> userQuery = new QueryWrapper<>();
         userQuery.eq("username", bindChildDTO.getUsername())
                 .eq("name", bindChildDTO.getName())
                 .eq("role", "student");
         User user = userMapper.selectOne(userQuery);
-
         if (user == null) {
-            return Result.fail("找不到该学生，请确认用户名和姓名");
+            throw AppException.notFound("找不到该学生，请确认用户名和姓名");
         }
 
-        // 根据用户ID查找学生信息
         QueryWrapper<Student> studentQuery = new QueryWrapper<>();
         studentQuery.eq("user_id", user.getId());
         Student student = studentMapper.selectOne(studentQuery);
-
         if (student == null) {
-            return Result.fail("学生信息不存在");
+            throw AppException.notFound("学生信息不存在");
         }
-
-        // 检查是否已经被其他家长绑定
         if (student.getGuardianId() != null && !student.getGuardianId().equals(parent.getId())) {
-            return Result.fail("该学生已经被其他家长绑定");
+            throw AppException.conflict("该学生已经被其他家长绑定");
         }
 
-        // 更新监护人信息为当前家长
         student.setGuardianId(parent.getId());
         student.setUpdatedAt(new Date());
         studentMapper.updateById(student);
 
-        // 返回DTO，包含学生和用户信息
         StudentDTO studentDTO = new StudentDTO();
         BeanUtil.copyProperties(student, studentDTO);
-
         UserDTO userDTO = new UserDTO();
         BeanUtil.copyProperties(user, userDTO);
         studentDTO.setUser(userDTO);
@@ -188,37 +150,16 @@ public class ParentChildrenServiceImpl extends ServiceImpl<StudentMapper, Studen
         return Result.ok(studentDTO);
     }
 
-    /**
-     * 更新孩子信息
-     * 
-     * @param studentId  学生ID
-     * @param updateChildDTO 孩子资料更新参数
-     * @return 更新后的学生信息
-     */
     @Override
     @Transactional
     public Result updateChild(Integer studentId, UpdateChildDTO updateChildDTO) {
-        UserContextDTO currentUser = (UserContextDTO) SecurityContextHolder.getContext().getAuthentication()
-                .getPrincipal();
-        if (currentUser == null) {
-            return Result.fail("未登录");
-        }
-
-        QueryWrapper<Parent> parentQuery = new QueryWrapper<>();
-        parentQuery.eq("user_id", currentUser.getUserId());
-        Parent parent = parentMapper.selectOne(parentQuery);
-
-        if (parent == null) {
-            return Result.fail("家长信息不存在");
-        }
-
+        Parent parent = requireParent();
         Student student = studentMapper.selectById(studentId);
         if (student == null) {
-            return Result.fail("学生不存在");
+            throw AppException.notFound("学生不存在");
         }
-
         if (student.getGuardianId() == null || !student.getGuardianId().equals(parent.getId())) {
-            return Result.fail("无权修改该学生信息");
+            throw AppException.forbidden("无权修改该学生信息");
         }
 
         if (updateChildDTO.getAge() != null) {
@@ -252,43 +193,18 @@ public class ParentChildrenServiceImpl extends ServiceImpl<StudentMapper, Studen
         return Result.ok(resultDTO);
     }
 
-    /**
-     * 解绑孩子
-     * 
-     * @param studentId 学生ID
-     * @return 操作结果
-     */
     @Override
     @Transactional
     public Result unbindChild(Integer studentId) {
-        // 获取当前登录用户信息
-        UserContextDTO currentUser = (UserContextDTO) SecurityContextHolder.getContext().getAuthentication()
-                .getPrincipal();
-        if (currentUser == null) {
-            return Result.fail("未登录");
-        }
-
-        // 获取家长信息
-        QueryWrapper<Parent> parentQuery = new QueryWrapper<>();
-        parentQuery.eq("user_id", currentUser.getUserId());
-        Parent parent = parentMapper.selectOne(parentQuery);
-
-        if (parent == null) {
-            return Result.fail("家长信息不存在");
-        }
-
-        // 查找学生
+        Parent parent = requireParent();
         Student student = studentMapper.selectById(studentId);
         if (student == null) {
-            return Result.fail("学生不存在");
+            throw AppException.notFound("学生不存在");
         }
-
-        // 验证是否是自己的孩子，只有自己的孩子才能解绑
         if (student.getGuardianId() == null || !student.getGuardianId().equals(parent.getId())) {
-            return Result.fail("无权解绑该学生");
+            throw AppException.forbidden("无权解绑该学生");
         }
 
-        // 解除所有相关的匹配，将已匹配的状态改为拒绝
         QueryWrapper<TeacherStudentMatch> matchQuery = new QueryWrapper<>();
         matchQuery.eq("student_id", studentId);
         List<TeacherStudentMatch> matches = teacherStudentMatchMapper.selectList(matchQuery);
@@ -301,11 +217,9 @@ public class ParentChildrenServiceImpl extends ServiceImpl<StudentMapper, Studen
             }
         }
 
-        // 解除孩子与家长的绑定
         student.setGuardianId(null);
         student.setUpdatedAt(new Date());
         studentMapper.updateById(student);
-
         return Result.ok();
     }
 }

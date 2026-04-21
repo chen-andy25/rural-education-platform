@@ -49,7 +49,7 @@ const TeacherLearningProgressPage = () => {
         form.setFieldsValue({
             subject: record.subject,
             progress: Number(record.progress),
-            targetScore: record.target_score ? Number(record.target_score) : undefined,
+            target_score: record.target_score ? Number(record.target_score) : undefined,
             notes: record.notes
         });
         setModalOpen(true);
@@ -63,7 +63,7 @@ const TeacherLearningProgressPage = () => {
             await api.post(`/teacher/learning-progress/${selectedStudent}`, {
                 subject: values.subject,
                 progress: values.progress,
-                targetScore: values.targetScore,
+                target_score: values.target_score,
                 notes: values.notes
             });
             setModalOpen(false);
@@ -152,7 +152,7 @@ const TeacherLearningProgressPage = () => {
                     <Form.Item name="progress" label="进度 (%)" rules={[{ required: true, message: '请输入进度' }]}>
                         <InputNumber min={0} max={100} precision={1} style={{ width: '100%' }} />
                     </Form.Item>
-                    <Form.Item name="targetScore" label="目标分数">
+                    <Form.Item name="target_score" label="目标分数">
                         <InputNumber min={0} max={100} precision={1} style={{ width: '100%' }} />
                     </Form.Item>
                     <Form.Item name="notes" label="备注">

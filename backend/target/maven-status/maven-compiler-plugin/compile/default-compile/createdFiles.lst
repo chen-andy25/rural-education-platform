@@ -108,7 +108,6 @@ com\example\rural_education_platform\config\WebSocketConfig.class
 com\example\rural_education_platform\mapper\SystemSettingMapper.class
 com\example\rural_education_platform\config\MybatisPlusConfig.class
 com\example\rural_education_platform\dto\TeacherDTO.class
-com\example\rural_education_platform\filter\RateLimitFilter$FixedWindowCounter.class
 com\example\rural_education_platform\mapper\ParentMapper.class
 com\example\rural_education_platform\entity\User.class
 com\example\rural_education_platform\service\FileStorageService.class
@@ -146,10 +145,12 @@ com\example\rural_education_platform\assembler\SystemSettingAssembler.class
 com\example\rural_education_platform\mapper\ResourceShareMapper.class
 com\example\rural_education_platform\vo\admin\AdminDashboardResponseVO.class
 com\example\rural_education_platform\service\TeachingResourceService.class
+com\example\rural_education_platform\filter\RateLimitFilter$SlidingWindowCounter.class
 com\example\rural_education_platform\service\TeacherDashboardService.class
 com\example\rural_education_platform\vo\admin\AdminDashboardUsersVO.class
 com\example\rural_education_platform\service\AIRecommendationService.class
 com\example\rural_education_platform\service\impl\LearningProgressServiceImpl.class
+com\example\rural_education_platform\service\support\AbstractRoleAwareService.class
 com\example\rural_education_platform\util\JwtUtil.class
 com\example\rural_education_platform\dto\UpdateSystemSettingDTO.class
 com\example\rural_education_platform\service\impl\UserServiceImpl.class

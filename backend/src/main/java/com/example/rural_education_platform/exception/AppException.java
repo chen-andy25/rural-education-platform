@@ -14,6 +14,12 @@ public class AppException extends RuntimeException {
         this.errorCode = errorCode;
     }
 
+    public AppException(String message, int statusCode, String errorCode, Throwable cause) {
+        super(message, cause);
+        this.statusCode = statusCode;
+        this.errorCode = errorCode;
+    }
+
     public static AppException badRequest(String message) {
         return new AppException(message, 400, "VALIDATION_ERROR");
     }
@@ -32,5 +38,13 @@ public class AppException extends RuntimeException {
 
     public static AppException conflict(String message) {
         return new AppException(message, 409, "CONFLICT");
+    }
+
+    public static AppException internal(String message) {
+        return new AppException(message, 500, "INTERNAL_ERROR");
+    }
+
+    public static AppException internal(String message, Throwable cause) {
+        return new AppException(message, 500, "INTERNAL_ERROR", cause);
     }
 }

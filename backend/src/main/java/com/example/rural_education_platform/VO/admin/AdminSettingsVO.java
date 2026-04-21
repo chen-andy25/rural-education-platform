@@ -9,4 +9,5 @@ import lombok.Data;
 public class AdminSettingsVO {
     private String platformName;
     private String aiRecommendationThreshold;
+    private String moderationBadWords;
 }

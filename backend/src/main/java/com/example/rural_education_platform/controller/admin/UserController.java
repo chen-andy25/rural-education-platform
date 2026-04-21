@@ -1,5 +1,7 @@
 package com.example.rural_education_platform.controller.admin;
 
+import com.example.rural_education_platform.assembler.PageResponseAssembler;
+import com.example.rural_education_platform.assembler.UserViewAssembler;
 import com.example.rural_education_platform.dto.CreateUserDTO;
 import com.example.rural_education_platform.dto.PageDTO;
 import com.example.rural_education_platform.dto.Result;
@@ -7,11 +9,10 @@ import com.example.rural_education_platform.dto.UpdateUserDTO;
 import com.example.rural_education_platform.dto.UpdateUserStatusDTO;
 import com.example.rural_education_platform.dto.UserDTO;
 import com.example.rural_education_platform.dto.UserPageQueryDTO;
-import com.example.rural_education_platform.vo.admin.AdminUserRowVO;
-import com.example.rural_education_platform.assembler.PageResponseAssembler;
-import com.example.rural_education_platform.assembler.UserViewAssembler;
 import com.example.rural_education_platform.service.UserService;
+import com.example.rural_education_platform.vo.admin.AdminUserRowVO;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -24,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/admin/users")
+@PreAuthorize("hasRole('ADMIN')")
 public class UserController {
 
     @Autowired

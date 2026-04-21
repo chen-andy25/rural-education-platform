@@ -16,6 +16,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -67,12 +68,14 @@ public class AuthController {
     }
 
     @PutMapping("/profile")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<Result> updateProfile(@Valid @RequestBody ProfileUpdateDTO profileUpdateDTO) {
         UserContextDTO currentUser = currentUser();
         return ResponseEntity.ok(authRefreshTokenService.updateProfile(profileUpdateDTO, currentUser));
     }
 
     @GetMapping("/me")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<Result> getUserInfo() {
         UserContextDTO currentUser = currentUser();
         return ResponseEntity.ok(authRefreshTokenService.getUserInfo(currentUser));
@@ -163,7 +166,7 @@ public class AuthController {
         if ("None".equalsIgnoreCase(refreshTokenSameSite)) {
             return "None";
         }
-        throw new IllegalStateException("app.refresh-token.same-site must be Strict, Lax or None");
+        throw com.example.rural_education_platform.exception.AppException.internal("app.refresh-token.same-site must be Strict, Lax or None");
     }
 
     private boolean shouldUseSecureCookie(HttpServletRequest request) {

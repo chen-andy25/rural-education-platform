@@ -47,7 +47,7 @@ const TeacherPsychologyPage = () => {
         setSubmitting(true);
         try {
             await api.post('/teacher/psychology/assessments', {
-                studentId: values.studentId,
+                student_id: values.studentId,
                 score: values.score,
                 comments: values.comments,
                 recommendations: values.recommendations

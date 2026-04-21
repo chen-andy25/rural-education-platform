@@ -11,9 +11,9 @@
 	<groupId>com.example</groupId>
 	<artifactId>rural_education_platform</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
-	<name/>
-	<description/>
-	<url/>
+	<name>rural-education-platform</name>
+	<description>乡村助学平台 — Spring Boot 后端服务</description>
+	<url>https://github.com/rural-education-platform</url>
 	<licenses>
 		<license/>
 	</licenses>

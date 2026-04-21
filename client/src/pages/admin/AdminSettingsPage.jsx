@@ -16,6 +16,11 @@ const AdminSettingsPage = () => {
         await fetchSettings();
     }, [fetchSettings]);
 
+    const reloadRuntimeSettings = useCallback(async () => {
+        await api.post('/admin/settings/reload');
+        await fetchSettings();
+    }, [fetchSettings]);
+
     useEffect(() => {
         fetchSettings();
     }, [fetchSettings]);
@@ -30,9 +35,13 @@ const AdminSettingsPage = () => {
                     <Form.Item name="ai_recommendation_threshold" label="AI 推荐阈值">
                         <Input />
                     </Form.Item>
+                    <Form.Item name="moderation_bad_words" label="敏感词列表">
+                        <Input.TextArea rows={4} />
+                    </Form.Item>
                     <Space>
                         <Button type="primary" htmlType="submit">保存</Button>
                         <Button onClick={fetchSettings}>刷新</Button>
+                        <Button onClick={reloadRuntimeSettings}>运行时重载</Button>
                     </Space>
                 </Form>
             </FormSection>

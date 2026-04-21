@@ -79,7 +79,7 @@ const TeacherResourcesPage = () => {
         setSharing(true);
         try {
             await api.post(`/resource-shares/resource/${sharingResource.id}`, {
-                studentIds: selectedStudents
+                student_ids: selectedStudents
             });
             setShareModalOpen(false);
         } finally {

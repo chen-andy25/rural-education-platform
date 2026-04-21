@@ -29,4 +29,5 @@ INSERT INTO learning_progress (id, student_id, subject, progress, target_score, 
 
 INSERT INTO system_settings (id, setting_key, setting_value, created_at, updated_at) VALUES
   (5001, 'platform_name', '乡村助学平台', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-  (5002, 'ai_recommendation_threshold', '0.75', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
+  (5002, 'ai_recommendation_threshold', '0.75', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (5003, 'moderation_bad_words', '傻瓜,笨蛋,白痴,蠢货', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);

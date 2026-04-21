@@ -12,6 +12,7 @@ spring:
   jackson:
     date-format: yyyy-MM-dd HH:mm:ss
     time-zone: Asia/Shanghai
+    property-naming-strategy: SNAKE_CASE
     serialization:
       write-dates-as-timestamps: false
 
@@ -42,7 +43,7 @@ app:
     chat-send: 100/1m
     ai: 100/1m
   moderation:
-    bad-words: 傻瓜,笨蛋,白痴,蠢货
+    default-bad-words:
   ai:
     enabled: false
 
@@ -56,5 +57,5 @@ file:
 
 logging:
   level:
-    com.example.rural_education_platform: WARN
-    org.springframework.security: WARN
+    com.example.rural_education_platform: INFO
+    org.springframework.security: INFO
