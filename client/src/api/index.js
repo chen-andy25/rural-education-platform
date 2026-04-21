@@ -23,7 +23,7 @@ const normalizeRequestPath = (url = '') => {
 const shouldAttachAccessToken = (url) => !PUBLIC_AUTH_PATHS.has(normalizeRequestPath(url));
 
 const api = axios.create({
-    baseURL: '',
+    baseURL: import.meta.env.VITE_API_BASE_URL ?? '',
     withCredentials: true,
     timeout: 30000
 });
@@ -38,32 +38,59 @@ api.interceptors.request.use((config) => {
     return config;
 });
 
+let refreshPromise = null;
+
+const refreshAccessToken = () => {
+    if (refreshPromise) {
+        return refreshPromise;
+    }
+
+    refreshPromise = axios
+        .post('/auth/refresh', null, { withCredentials: true })
+        .then((response) => {
+            const refreshed = response?.data?.data;
+            if (!refreshed?.access_token) {
+                throw new Error('Refresh response missing access_token');
+            }
+            useUserStore.getState().setAuth({
+                user: refreshed.user,
+                accessToken: refreshed.access_token
+            });
+            return refreshed.access_token;
+        })
+        .finally(() => {
+            refreshPromise = null;
+        });
+
+    return refreshPromise;
+};
+
 api.interceptors.response.use(
     (response) => response,
     async (error) => {
         const originalRequest = error.config;
+        const status = error?.response?.status;
         const errorCode = error?.response?.data?.error;
-        const isExpired = error?.response?.status === 401 && error?.response?.data?.error === 'AUTH_TOKEN_EXPIRED';
 
-        if (error?.response?.status === 401 && errorCode === 'AUTH_INVALID_TOKEN') {
+        if (status === 401 && errorCode === 'AUTH_INVALID_TOKEN') {
             useUserStore.getState().clearAuth();
+            return Promise.reject(error);
         }
 
-        if (!isExpired || originalRequest?._retry) {
+        const hasUser = Boolean(useUserStore.getState().user);
+        const shouldRefresh = status === 401
+            && (errorCode === 'AUTH_TOKEN_EXPIRED' || (errorCode === 'AUTH_REQUIRED' && hasUser))
+            && !PUBLIC_AUTH_PATHS.has(normalizeRequestPath(originalRequest?.url));
+        if (!shouldRefresh || !originalRequest || originalRequest._retry) {
             return Promise.reject(error);
         }
 
         originalRequest._retry = true;
 
         try {
-            const refreshResponse = await axios.post('/auth/refresh', null, { withCredentials: true });
-            const refreshed = refreshResponse?.data?.data;
-            useUserStore.getState().setAuth({
-                user: refreshed?.user,
-                accessToken: refreshed?.access_token
-            });
-
-            originalRequest.headers.Authorization = `Bearer ${refreshed?.access_token}`;
+            const newAccessToken = await refreshAccessToken();
+            originalRequest.headers = originalRequest.headers ?? {};
+            originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
             return api(originalRequest);
         } catch (refreshError) {
             useUserStore.getState().clearAuth();

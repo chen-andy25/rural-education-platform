@@ -1,4 +1,4 @@
-package com.example.rural_education_platform.DTO;
+package com.example.rural_education_platform.dto;
 
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.annotation.JsonNaming;

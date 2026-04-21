@@ -1,8 +1,8 @@
 package com.example.rural_education_platform.assembler;
 
-import com.example.rural_education_platform.DTO.PageDTO;
-import com.example.rural_education_platform.VO.common.PageResponseVO;
-import com.example.rural_education_platform.VO.common.PaginationVO;
+import com.example.rural_education_platform.dto.PageDTO;
+import com.example.rural_education_platform.vo.common.PageResponseVO;
+import com.example.rural_education_platform.vo.common.PaginationVO;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;

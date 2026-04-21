@@ -1,6 +1,6 @@
 package com.example.rural_education_platform.assembler;
 
-import com.example.rural_education_platform.VO.admin.AdminSettingsVO;
+import com.example.rural_education_platform.vo.admin.AdminSettingsVO;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;

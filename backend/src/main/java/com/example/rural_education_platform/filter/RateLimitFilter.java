@@ -1,7 +1,7 @@
 package com.example.rural_education_platform.filter;
 
-import com.example.rural_education_platform.DTO.Result;
-import com.example.rural_education_platform.DTO.UserContextDTO;
+import com.example.rural_education_platform.dto.Result;
+import com.example.rural_education_platform.dto.UserContextDTO;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;

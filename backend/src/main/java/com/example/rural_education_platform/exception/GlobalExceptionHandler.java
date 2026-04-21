@@ -1,6 +1,6 @@
 package com.example.rural_education_platform.exception;
 
-import com.example.rural_education_platform.DTO.Result;
+import com.example.rural_education_platform.dto.Result;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;

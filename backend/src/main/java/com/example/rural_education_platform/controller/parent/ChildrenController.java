@@ -1,11 +1,11 @@
 package com.example.rural_education_platform.controller.parent;
 
-import com.example.rural_education_platform.DTO.BindChildDTO;
-import com.example.rural_education_platform.DTO.PageDTO;
-import com.example.rural_education_platform.DTO.Result;
-import com.example.rural_education_platform.DTO.StudentDTO;
-import com.example.rural_education_platform.DTO.UpdateChildDTO;
-import com.example.rural_education_platform.VO.parent.ParentChildRowVO;
+import com.example.rural_education_platform.dto.BindChildDTO;
+import com.example.rural_education_platform.dto.PageDTO;
+import com.example.rural_education_platform.dto.Result;
+import com.example.rural_education_platform.dto.StudentDTO;
+import com.example.rural_education_platform.dto.UpdateChildDTO;
+import com.example.rural_education_platform.vo.parent.ParentChildRowVO;
 import com.example.rural_education_platform.assembler.PageResponseAssembler;
 import com.example.rural_education_platform.assembler.StudentViewAssembler;
 import com.example.rural_education_platform.service.ParentChildrenService;

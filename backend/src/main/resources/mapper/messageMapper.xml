@@ -2,165 +2,71 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 
 <mapper namespace="com.example.rural_education_platform.mapper.MessageMapper">
-    <!-- ==================== 公共 UserDTO 映射 ==================== -->
-    <resultMap id="UserDTOMap" type="com.example.rural_education_platform.DTO.UserDTO">
-        <id column="id" property="id"/>
-        <result column="username" property="username"/>
-        <result column="role" property="role"/>
-        <result column="name" property="name"/>
-        <result column="phone" property="phone"/>
-        <result column="email" property="email"/>
-        <result column="gender" property="gender"/>
-        <result column="birth_date" property="birthDate"/>
-        <result column="qq" property="qq"/>
-        <result column="wechat" property="wechat"/>
-        <result column="address" property="address"/>
-        <result column="avatar" property="avatar"/>
-        <result column="is_enabled" property="isEnabled"/>
-        <result column="created_at" property="createdAt"/>
-        <result column="updated_at" property="updatedAt"/>
+
+    <resultMap id="ConversationSummaryMap" type="com.example.rural_education_platform.dto.ConversationSummaryDTO">
+        <result column="partner_id"      property="partnerId"/>
+        <result column="last_message_id" property="lastMessageId"/>
+        <result column="last_message"    property="lastMessage"/>
+        <result column="last_at"         property="lastAt"/>
+        <result column="unread_count"    property="unreadCount"/>
     </resultMap>
 
-    <!-- ==================== MessageDTO 映射 ==================== -->
-    <resultMap id="MessageDTOMap" type="com.example.rural_education_platform.DTO.MessageDTO">
-        <!-- MessageDTO 自身字段（对应 message 表） -->
-        <id column="m_id" property="id"/>
-        <result column="m_sender_id" property="senderId"/>
-        <result column="m_receiver_id" property="receiverId"/>
-        <result column="m_message" property="message"/>
-        <result column="m_type" property="type"/>
-        <result column="m_status" property="status"/>
-        <result column="m_created_at" property="createdAt"/>
-
-        <!-- 发送者（关联 user 表，字段前缀 s_） -->
-        <association property="sender"
-                     resultMap="UserDTOMap"
-                     columnPrefix="s_"/>
-
-        <!-- 接收者（关联 user 表，字段前缀 r_） -->
-        <association property="receiver"
-                     resultMap="UserDTOMap"
-                     columnPrefix="r_"/>
-    </resultMap>
-
-    <!-- ==================== 查询语句 ==================== -->
-    <select id="getMessage" resultMap="MessageDTOMap">
+    <select id="selectConversationSummaries" resultMap="ConversationSummaryMap">
+        WITH ranked AS (
+            SELECT
+                m.id,
+                m.sender_id,
+                m.receiver_id,
+                m.message,
+                m.status,
+                m.created_at,
+                CASE WHEN m.sender_id = #{userId} THEN m.receiver_id ELSE m.sender_id END AS partner_id,
+                ROW_NUMBER() OVER (
+                    PARTITION BY CASE WHEN m.sender_id = #{userId} THEN m.receiver_id ELSE m.sender_id END
+                    ORDER BY m.created_at DESC, m.id DESC
+                ) AS rn
+            FROM messages m
+            WHERE m.sender_id = #{userId} OR m.receiver_id = #{userId}
+        )
         SELECT
-        -- 消息表字段（前缀 m_）
-        m.id            AS m_id,
-        m.sender_id     AS m_sender_id,
-        m.receiver_id   AS m_receiver_id,
-        m.message       AS m_message,
-        m.type          AS m_type,
-        m.status        AS m_status,
-        m.created_at    AS m_created_at,
-
-        -- 发送者用户表字段（前缀 s_）
-        s.id            AS s_id,
-        s.username      AS s_username,
-        s.role          AS s_role,
-        s.name          AS s_name,
-        s.phone         AS s_phone,
-        s.email         AS s_email,
-        s.gender        AS s_gender,
-        s.birth_date    AS s_birth_date,
-        s.qq            AS s_qq,
-        s.wechat        AS s_wechat,
-        s.address       AS s_address,
-        s.avatar        AS s_avatar,
-        s.is_enabled    AS s_is_enabled,
-        s.created_at    AS s_created_at,
-        s.updated_at    AS s_updated_at,
-
-        -- 接收者用户表字段（前缀 r_）
-        r.id            AS r_id,
-        r.username      AS r_username,
-        r.role          AS r_role,
-        r.name          AS r_name,
-        r.phone         AS r_phone,
-        r.email         AS r_email,
-        r.gender        AS r_gender,
-        r.birth_date    AS r_birth_date,
-        r.qq            AS r_qq,
-        r.wechat        AS r_wechat,
-        r.address       AS r_address,
-        r.avatar        AS r_avatar,
-        r.is_enabled    AS r_is_enabled,
-        r.created_at    AS r_created_at,
-        r.updated_at    AS r_updated_at
-
-        FROM message m
-        LEFT JOIN user s ON m.sender_id = s.id
-        LEFT JOIN user r ON m.receiver_id = r.id
-        <!-- 动态条件 -->
-        <where>
-            <!-- 按角色过滤：发送者或接收者满足该角色即可 -->
-            <if test="role != null and role != ''">
-                AND (s.role = #{role} OR r.role = #{role})
-            </if>
-
-            <!-- 关键字模糊搜索：消息内容、发送者姓名、接收者姓名 -->
-            <if test="keyword != null and keyword != ''">
-                AND (
-                m.message LIKE CONCAT('%', #{keyword}, '%')
-                OR s.name LIKE CONCAT('%', #{keyword}, '%')
-                OR r.name LIKE CONCAT('%', #{keyword}, '%')
-                )
-            </if>
-        </where>
+            r.partner_id AS partner_id,
+            r.id         AS last_message_id,
+            r.message    AS last_message,
+            r.created_at AS last_at,
+            (SELECT COUNT(*) FROM messages u
+              WHERE u.receiver_id = #{userId}
+                AND u.sender_id   = r.partner_id
+                AND u.status      = 'sent') AS unread_count
+        FROM ranked r
+        WHERE r.rn = 1
+        ORDER BY r.created_at DESC
     </select>
 
-
-    <select id="getUserMessages" resultMap="MessageDTOMap">
+    <select id="selectAdminConversationSummaries" resultMap="ConversationSummaryMap">
         SELECT
-        -- 消息表字段（前缀 m_）
-        m.id            AS m_id,
-        m.sender_id     AS m_sender_id,
-        m.receiver_id   AS m_receiver_id,
-        m.message       AS m_message,
-        m.type          AS m_type,
-        m.status        AS m_status,
-        m.created_at    AS m_created_at,
-
-        -- 发送者用户表字段（前缀 s_）
-        s.id            AS s_id,
-        s.username      AS s_username,
-        s.role          AS s_role,
-        s.name          AS s_name,
-        s.phone         AS s_phone,
-        s.email         AS s_email,
-        s.gender        AS s_gender,
-        s.birth_date    AS s_birth_date,
-        s.qq            AS s_qq,
-        s.wechat        AS s_wechat,
-        s.address       AS s_address,
-        s.avatar        AS s_avatar,
-        s.is_enabled    AS s_is_enabled,
-        s.created_at    AS s_created_at,
-        s.updated_at    AS s_updated_at,
-
-        -- 接收者用户表字段（前缀 r_）
-        r.id            AS r_id,
-        r.username      AS r_username,
-        r.role          AS r_role,
-        r.name          AS r_name,
-        r.phone         AS r_phone,
-        r.email         AS r_email,
-        r.gender        AS r_gender,
-        r.birth_date    AS r_birth_date,
-        r.qq            AS r_qq,
-        r.wechat        AS r_wechat,
-        r.address       AS r_address,
-        r.avatar        AS r_avatar,
-        r.is_enabled    AS r_is_enabled,
-        r.created_at    AS r_created_at,
-        r.updated_at    AS r_updated_at
-
-        FROM message m
-        LEFT JOIN user s ON m.sender_id = s.id
-        LEFT JOIN user r ON m.receiver_id = r.id
-        WHERE s.id=#{userId} or r.id=#{userId}
+            t.user_id AS partner_id,
+            MAX(t.created_at) AS last_at,
+            SUBSTRING_INDEX(
+                GROUP_CONCAT(t.message ORDER BY t.created_at DESC SEPARATOR 0x01),
+                CHAR(1),
+                1
+            ) AS last_message,
+            0 AS unread_count
+        FROM (
+            SELECT sender_id   AS user_id, message, created_at FROM messages
+            UNION ALL
+            SELECT receiver_id AS user_id, message, created_at FROM messages
+        ) t
+        GROUP BY t.user_id
+        ORDER BY MAX(t.created_at) DESC
     </select>
 
+    <update id="markMessagesRead">
+        UPDATE messages
+           SET status = 'read'
+         WHERE receiver_id = #{receiverId}
+           AND sender_id   = #{senderId}
+           AND status      = 'sent'
+    </update>
 
 </mapper>

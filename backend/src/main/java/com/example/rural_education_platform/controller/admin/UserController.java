@@ -1,13 +1,13 @@
 package com.example.rural_education_platform.controller.admin;
 
-import com.example.rural_education_platform.DTO.CreateUserDTO;
-import com.example.rural_education_platform.DTO.PageDTO;
-import com.example.rural_education_platform.DTO.Result;
-import com.example.rural_education_platform.DTO.UpdateUserDTO;
-import com.example.rural_education_platform.DTO.UpdateUserStatusDTO;
-import com.example.rural_education_platform.DTO.UserDTO;
-import com.example.rural_education_platform.DTO.UserPageQueryDTO;
-import com.example.rural_education_platform.VO.admin.AdminUserRowVO;
+import com.example.rural_education_platform.dto.CreateUserDTO;
+import com.example.rural_education_platform.dto.PageDTO;
+import com.example.rural_education_platform.dto.Result;
+import com.example.rural_education_platform.dto.UpdateUserDTO;
+import com.example.rural_education_platform.dto.UpdateUserStatusDTO;
+import com.example.rural_education_platform.dto.UserDTO;
+import com.example.rural_education_platform.dto.UserPageQueryDTO;
+import com.example.rural_education_platform.vo.admin.AdminUserRowVO;
 import com.example.rural_education_platform.assembler.PageResponseAssembler;
 import com.example.rural_education_platform.assembler.UserViewAssembler;
 import com.example.rural_education_platform.service.UserService;

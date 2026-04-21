@@ -1,7 +1,7 @@
 package com.example.rural_education_platform.controller.admin;
 
-import com.example.rural_education_platform.DTO.ResourceDTO;
-import com.example.rural_education_platform.DTO.Result;
+import com.example.rural_education_platform.dto.ResourceDTO;
+import com.example.rural_education_platform.dto.Result;
 import com.example.rural_education_platform.service.TeachingResourceService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.Resource;

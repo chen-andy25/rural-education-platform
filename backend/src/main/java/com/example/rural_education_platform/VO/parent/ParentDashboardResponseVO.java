@@ -1,6 +1,6 @@
-package com.example.rural_education_platform.VO.parent;
+package com.example.rural_education_platform.vo.parent;
 
-import com.example.rural_education_platform.VO.RecentActivityVO;
+import com.example.rural_education_platform.vo.RecentActivityVO;
 import lombok.Data;
 
 import java.util.List;

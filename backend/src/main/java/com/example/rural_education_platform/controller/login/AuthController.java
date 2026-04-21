@@ -1,11 +1,11 @@
 package com.example.rural_education_platform.controller.login;
 
-import com.example.rural_education_platform.DTO.LoginDTO;
-import com.example.rural_education_platform.DTO.ProfileUpdateDTO;
-import com.example.rural_education_platform.DTO.RegisterDTO;
-import com.example.rural_education_platform.DTO.Result;
-import com.example.rural_education_platform.DTO.UserContextDTO;
-import com.example.rural_education_platform.VO.LoginResponseVO;
+import com.example.rural_education_platform.dto.LoginDTO;
+import com.example.rural_education_platform.dto.ProfileUpdateDTO;
+import com.example.rural_education_platform.dto.RegisterDTO;
+import com.example.rural_education_platform.dto.Result;
+import com.example.rural_education_platform.dto.UserContextDTO;
+import com.example.rural_education_platform.vo.LoginResponseVO;
 import com.example.rural_education_platform.service.AuthRefreshTokenService;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;

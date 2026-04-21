@@ -1,7 +1,7 @@
 package com.example.rural_education_platform.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.example.rural_education_platform.DTO.*;
+import com.example.rural_education_platform.dto.*;
 import com.example.rural_education_platform.entity.User;
 
 import java.util.List;

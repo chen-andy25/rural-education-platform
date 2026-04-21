@@ -1,9 +1,9 @@
 package com.example.rural_education_platform.controller.teacher;
 
-import com.example.rural_education_platform.DTO.Result;
-import com.example.rural_education_platform.DTO.StudentDTO;
-import com.example.rural_education_platform.DTO.PsychologicalAssessmentDTO;
-import com.example.rural_education_platform.VO.teacher.TeacherStudentRowVO;
+import com.example.rural_education_platform.dto.Result;
+import com.example.rural_education_platform.dto.StudentDTO;
+import com.example.rural_education_platform.dto.PsychologicalAssessmentDTO;
+import com.example.rural_education_platform.vo.teacher.TeacherStudentRowVO;
 import com.example.rural_education_platform.assembler.StudentViewAssembler;
 import com.example.rural_education_platform.service.StudentService;
 import org.springframework.beans.factory.annotation.Autowired;

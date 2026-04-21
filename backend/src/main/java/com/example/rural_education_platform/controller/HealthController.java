@@ -1,6 +1,6 @@
 package com.example.rural_education_platform.controller;
 
-import com.example.rural_education_platform.DTO.Result;
+import com.example.rural_education_platform.dto.Result;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;

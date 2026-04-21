@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(xargs sed *)",
+      "Bash(xargs grep *)",
+      "Bash(./mvnw compile *)",
+      "Bash(npm run *)"
+    ]
+  }
+}

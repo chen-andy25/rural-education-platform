@@ -10,7 +10,8 @@ export const useUserStore = create(
             clearAuth: () => set({ user: null, accessToken: null })
         }),
         {
-            name: 'rural-education-auth'
+            name: 'rural-education-auth',
+            partialize: (state) => ({ user: state.user })
         }
     )
 );

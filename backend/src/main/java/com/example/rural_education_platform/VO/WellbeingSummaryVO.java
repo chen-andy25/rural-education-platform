@@ -1,6 +1,6 @@
-package com.example.rural_education_platform.VO;
+package com.example.rural_education_platform.vo;
 
-import com.example.rural_education_platform.DTO.PsychologicalAssessmentDTO;
+import com.example.rural_education_platform.dto.PsychologicalAssessmentDTO;
 import lombok.Data;
 import java.util.List;
 

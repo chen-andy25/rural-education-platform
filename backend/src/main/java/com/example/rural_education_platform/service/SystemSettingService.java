@@ -1,8 +1,8 @@
 package com.example.rural_education_platform.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.example.rural_education_platform.DTO.Result;
-import com.example.rural_education_platform.DTO.UpdateSystemSettingDTO;
+import com.example.rural_education_platform.dto.Result;
+import com.example.rural_education_platform.dto.UpdateSystemSettingDTO;
 import com.example.rural_education_platform.entity.SystemSetting;
 
 import java.util.Map;

@@ -1,4 +1,4 @@
-package com.example.rural_education_platform.VO.parent;
+package com.example.rural_education_platform.vo.parent;
 
 import lombok.Data;
 

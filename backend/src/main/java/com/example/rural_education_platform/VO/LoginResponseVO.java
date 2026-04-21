@@ -1,8 +1,8 @@
-package com.example.rural_education_platform.VO;
+package com.example.rural_education_platform.vo;
 
 import lombok.Data;
 
-import com.example.rural_education_platform.DTO.UserDTO;
+import com.example.rural_education_platform.dto.UserDTO;
 
 @Data
 public class LoginResponseVO {

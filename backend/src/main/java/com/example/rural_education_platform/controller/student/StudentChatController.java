@@ -1,7 +1,7 @@
 package com.example.rural_education_platform.controller.student;
 
-import com.example.rural_education_platform.DTO.Result;
-import com.example.rural_education_platform.DTO.SendMessageDTO;
+import com.example.rural_education_platform.dto.Result;
+import com.example.rural_education_platform.dto.SendMessageDTO;
 import com.example.rural_education_platform.service.MessageService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;

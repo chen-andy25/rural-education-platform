@@ -1,7 +1,7 @@
 package com.example.rural_education_platform.controller.teacher;
-import com.example.rural_education_platform.DTO.Result;
-import com.example.rural_education_platform.DTO.ResourceDTO;
-import com.example.rural_education_platform.DTO.UserContextDTO;
+import com.example.rural_education_platform.dto.Result;
+import com.example.rural_education_platform.dto.ResourceDTO;
+import com.example.rural_education_platform.dto.UserContextDTO;
 import com.example.rural_education_platform.entity.Teacher;
 import com.example.rural_education_platform.mapper.TeacherMapper;
 import com.example.rural_education_platform.service.TeachingResourceService;

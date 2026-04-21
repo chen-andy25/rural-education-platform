@@ -1,0 +1,342 @@
+package com.example.rural_education_platform.service.impl;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.example.rural_education_platform.dto.LoginDTO;
+import com.example.rural_education_platform.dto.ProfileUpdateDTO;
+import com.example.rural_education_platform.dto.RegisterDTO;
+import com.example.rural_education_platform.dto.Result;
+import com.example.rural_education_platform.dto.UserContextDTO;
+import com.example.rural_education_platform.dto.UserDTO;
+import com.example.rural_education_platform.vo.LoginResponseVO;
+import com.example.rural_education_platform.entity.AuthRefreshToken;
+import com.example.rural_education_platform.entity.Parent;
+import com.example.rural_education_platform.entity.Student;
+import com.example.rural_education_platform.entity.Teacher;
+import com.example.rural_education_platform.entity.User;
+import com.example.rural_education_platform.exception.AppException;
+import com.example.rural_education_platform.mapper.AuthRefreshTokenMapper;
+import com.example.rural_education_platform.mapper.ParentMapper;
+import com.example.rural_education_platform.mapper.StudentMapper;
+import com.example.rural_education_platform.mapper.TeacherMapper;
+import com.example.rural_education_platform.mapper.UserMapper;
+import com.example.rural_education_platform.service.AuthRefreshTokenService;
+import com.example.rural_education_platform.util.JwtUtil;
+import com.example.rural_education_platform.util.PasswordUtil;
+import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.Base64;
+import java.util.Date;
+import java.util.List;
+import java.util.UUID;
+
+@Service
+public class AuthRefreshTokenServiceImpl extends ServiceImpl<AuthRefreshTokenMapper, AuthRefreshToken>
+        implements AuthRefreshTokenService {
+
+    @Autowired
+    private UserMapper userMapper;
+
+    @Autowired
+    private TeacherMapper teacherMapper;
+
+    @Autowired
+    private StudentMapper studentMapper;
+
+    @Autowired
+    private ParentMapper parentMapper;
+
+    @Autowired
+    private AuthRefreshTokenMapper authRefreshTokenMapper;
+
+    @Autowired
+    private JwtUtil jwtUtil;
+
+    @Value("${app.refresh-token.expires-days}")
+    private int refreshTokenExpiresDays;
+
+    @Override
+    @Transactional
+    public Result login(LoginDTO loginDTO) {
+        if (loginDTO == null || !StringUtils.hasText(loginDTO.getUsername()) || !StringUtils.hasText(loginDTO.getPassword())) {
+            throw AppException.badRequest("Username and password are required");
+        }
+
+        User user = findUserByUsername(loginDTO.getUsername().trim());
+        if (user == null || !PasswordUtil.matches(loginDTO.getPassword(), user.getPasswordHash())) {
+            throw AppException.unauthorized("Username or password is incorrect", "AUTH_INVALID_CREDENTIALS");
+        }
+
+        if (!Boolean.TRUE.equals(user.getIsEnabled())) {
+            throw AppException.unauthorized("Account disabled", "AUTH_ACCOUNT_DISABLED");
+        }
+
+        String familyId = UUID.randomUUID().toString();
+        String refreshToken = generateRefreshToken();
+        saveRefreshToken(refreshToken, familyId, user.getId(), null);
+
+        LoginResponseVO loginResponseVO = new LoginResponseVO();
+        loginResponseVO.setUser(toUserDTO(user));
+        loginResponseVO.setAccessToken(jwtUtil.generateAccessToken(user.getId(), user.getUsername(), user.getRole()));
+        loginResponseVO.setToken(refreshToken);
+        return Result.ok(loginResponseVO);
+    }
+
+    @Override
+    @Transactional
+    public Result register(RegisterDTO registerDTO) {
+        if (registerDTO == null
+                || !StringUtils.hasText(registerDTO.getUsername())
+                || !StringUtils.hasText(registerDTO.getPassword())
+                || !StringUtils.hasText(registerDTO.getName())
+                || !StringUtils.hasText(registerDTO.getRole())) {
+            throw AppException.badRequest("Username, password, name and role are required");
+        }
+
+        List<String> allowedRoles = List.of("teacher", "student", "parent");
+        String role = registerDTO.getRole().trim().toLowerCase();
+        if (!allowedRoles.contains(role)) {
+            throw AppException.badRequest("Invalid role");
+        }
+
+        if (findUserByUsername(registerDTO.getUsername().trim()) != null) {
+            throw AppException.conflict("Username already exists");
+        }
+
+        User user = new User();
+        user.setUsername(registerDTO.getUsername().trim());
+        user.setPasswordHash(PasswordUtil.encode(registerDTO.getPassword()));
+        user.setRole(role);
+        user.setName(registerDTO.getName().trim());
+        user.setPhone(emptyToNull(registerDTO.getPhone()));
+        user.setEmail(emptyToNull(registerDTO.getEmail()));
+        user.setIsEnabled(true);
+        user.setCreatedAt(new Date());
+        user.setUpdatedAt(new Date());
+        userMapper.insert(user);
+
+        createRoleProfile(user.getId(), role);
+        return Result.ok(toUserDTO(findUserById(user.getId())), "User registered");
+    }
+
+    @Override
+    @Transactional
+    public Result updateProfile(ProfileUpdateDTO profileUpdateDTO, UserContextDTO userContextDTO) {
+        User currentUser = requireUser(userContextDTO);
+        if (profileUpdateDTO.getName() != null) {
+            currentUser.setName(profileUpdateDTO.getName());
+        }
+        if (profileUpdateDTO.getPhone() != null) {
+            currentUser.setPhone(profileUpdateDTO.getPhone());
+        }
+        if (profileUpdateDTO.getEmail() != null) {
+            currentUser.setEmail(profileUpdateDTO.getEmail());
+        }
+        if (profileUpdateDTO.getGender() != null) {
+            currentUser.setGender(profileUpdateDTO.getGender());
+        }
+        if (profileUpdateDTO.getBirthDate() != null) {
+            currentUser.setBirthDate(profileUpdateDTO.getBirthDate());
+        }
+        if (profileUpdateDTO.getQq() != null) {
+            currentUser.setQq(profileUpdateDTO.getQq());
+        }
+        if (profileUpdateDTO.getWechat() != null) {
+            currentUser.setWechat(profileUpdateDTO.getWechat());
+        }
+        if (profileUpdateDTO.getAddress() != null) {
+            currentUser.setAddress(profileUpdateDTO.getAddress());
+        }
+        if (profileUpdateDTO.getAvatar() != null) {
+            currentUser.setAvatar(profileUpdateDTO.getAvatar());
+        }
+        currentUser.setUpdatedAt(new Date());
+        userMapper.updateById(currentUser);
+        return Result.ok(toUserDTO(currentUser), "Profile updated");
+    }
+
+    @Override
+    public Result getUserInfo(UserContextDTO userContextDTO) {
+        return Result.ok(toUserDTO(requireUser(userContextDTO)));
+    }
+
+    @Override
+    @Transactional
+    public Result refreshToken(String refreshToken) {
+        if (!StringUtils.hasText(refreshToken)) {
+            throw AppException.unauthorized("Missing refresh token", "AUTH_REFRESH_MISSING");
+        }
+
+        AuthRefreshToken storedToken = findRefreshTokenByHash(hashToken(refreshToken));
+        if (storedToken == null) {
+            throw AppException.unauthorized("Invalid refresh token", "AUTH_REFRESH_INVALID");
+        }
+        if (storedToken.getRevokedAt() != null) {
+            revokeTokenFamily(storedToken.getFamilyId());
+            throw AppException.unauthorized("Refresh token reuse detected", "AUTH_REFRESH_REUSE_DETECTED");
+        }
+        if (storedToken.getExpiresAt() == null || storedToken.getExpiresAt().before(new Date())) {
+            revokeTokenFamily(storedToken.getFamilyId());
+            throw AppException.unauthorized("Refresh token expired", "AUTH_REFRESH_EXPIRED");
+        }
+
+        User user = findUserById(storedToken.getUserId());
+        if (user == null || !Boolean.TRUE.equals(user.getIsEnabled())) {
+            throw AppException.unauthorized("Account disabled", "AUTH_ACCOUNT_DISABLED");
+        }
+
+        storedToken.setRevokedAt(new Date());
+        authRefreshTokenMapper.updateById(storedToken);
+
+        String newRefreshToken = generateRefreshToken();
+        saveRefreshToken(newRefreshToken, storedToken.getFamilyId(), user.getId(), storedToken.getId());
+
+        LoginResponseVO loginResponseVO = new LoginResponseVO();
+        loginResponseVO.setUser(toUserDTO(user));
+        loginResponseVO.setAccessToken(jwtUtil.generateAccessToken(user.getId(), user.getUsername(), user.getRole()));
+        loginResponseVO.setToken(newRefreshToken);
+        return Result.ok(loginResponseVO);
+    }
+
+    @Override
+    @Transactional
+    public void logout(String refreshToken) {
+        if (!StringUtils.hasText(refreshToken)) {
+            return;
+        }
+
+        AuthRefreshToken storedToken = findRefreshTokenByHash(hashToken(refreshToken));
+        if (storedToken != null) {
+            revokeTokenFamily(storedToken.getFamilyId());
+        }
+    }
+
+    private void createRoleProfile(Integer userId, String role) {
+        switch (role) {
+            case "teacher" -> {
+                Teacher teacher = new Teacher();
+                teacher.setUserId(userId);
+                teacher.setSubject("综合");
+                teacher.setRating(5.0);
+                teacher.setCreatedAt(new Date());
+                teacher.setUpdatedAt(new Date());
+                teacherMapper.insert(teacher);
+            }
+            case "student" -> {
+                Student student = new Student();
+                student.setUserId(userId);
+                student.setPsychologicalStatus("良好");
+                student.setCreatedAt(new Date());
+                student.setUpdatedAt(new Date());
+                studentMapper.insert(student);
+            }
+            case "parent" -> {
+                Parent parent = new Parent();
+                parent.setUserId(userId);
+                parent.setRelationship("家长");
+                parent.setCreatedAt(new Date());
+                parent.setUpdatedAt(new Date());
+                parentMapper.insert(parent);
+            }
+            default -> {
+            }
+        }
+    }
+
+    private void saveRefreshToken(String refreshToken, String familyId, Integer userId, Long parentTokenId) {
+        AuthRefreshToken authRefreshToken = new AuthRefreshToken();
+        authRefreshToken.setUserId(userId);
+        authRefreshToken.setTokenHash(hashToken(refreshToken));
+        authRefreshToken.setFamilyId(familyId);
+        authRefreshToken.setParentTokenId(parentTokenId);
+        authRefreshToken.setExpiresAt(toDate(LocalDateTime.now().plusDays(refreshTokenExpiresDays)));
+        authRefreshToken.setCreatedAt(new Date());
+        authRefreshTokenMapper.insert(authRefreshToken);
+    }
+
+    private void revokeTokenFamily(String familyId) {
+        LambdaQueryWrapper<AuthRefreshToken> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.eq(AuthRefreshToken::getFamilyId, familyId)
+                .isNull(AuthRefreshToken::getRevokedAt);
+        List<AuthRefreshToken> tokens = authRefreshTokenMapper.selectList(queryWrapper);
+        Date now = new Date();
+        for (AuthRefreshToken token : tokens) {
+            token.setRevokedAt(now);
+            authRefreshTokenMapper.updateById(token);
+        }
+    }
+
+    private AuthRefreshToken findRefreshTokenByHash(String tokenHash) {
+        LambdaQueryWrapper<AuthRefreshToken> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.eq(AuthRefreshToken::getTokenHash, tokenHash).last("limit 1");
+        return authRefreshTokenMapper.selectOne(queryWrapper);
+    }
+
+    private User findUserByUsername(String username) {
+        LambdaQueryWrapper<User> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.eq(User::getUsername, username).last("limit 1");
+        return userMapper.selectOne(queryWrapper);
+    }
+
+    private User findUserById(Integer userId) {
+        return userMapper.selectById(userId);
+    }
+
+    private User requireUser(UserContextDTO userContextDTO) {
+        if (userContextDTO == null || userContextDTO.getUserId() == null) {
+            throw AppException.unauthorized("Authentication required", "AUTH_REQUIRED");
+        }
+        User user = findUserById(userContextDTO.getUserId());
+        if (user == null) {
+            throw AppException.notFound("User not found");
+        }
+        return user;
+    }
+
+    private UserDTO toUserDTO(User user) {
+        UserDTO userDTO = new UserDTO();
+        BeanUtils.copyProperties(user, userDTO);
+        return userDTO;
+    }
+
+    private String generateRefreshToken() {
+        byte[] randomBytes = (UUID.randomUUID().toString() + UUID.randomUUID()).getBytes(StandardCharsets.UTF_8);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes);
+    }
+
+    private String hashToken(String token) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(token.getBytes(StandardCharsets.UTF_8));
+            StringBuilder hexString = new StringBuilder();
+            for (byte b : hash) {
+                String hex = Integer.toHexString(0xff & b);
+                if (hex.length() == 1) {
+                    hexString.append('0');
+                }
+                hexString.append(hex);
+            }
+            return hexString.toString();
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("SHA-256 not available", ex);
+        }
+    }
+
+    private Date toDate(LocalDateTime localDateTime) {
+        return Date.from(localDateTime.atZone(ZoneId.systemDefault()).toInstant());
+    }
+
+    private String emptyToNull(String value) {
+        return StringUtils.hasText(value) ? value.trim() : null;
+    }
+}

@@ -1,8 +1,8 @@
 package com.example.rural_education_platform.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.example.rural_education_platform.DTO.ResourceDTO;
-import com.example.rural_education_platform.DTO.Result;
+import com.example.rural_education_platform.dto.ResourceDTO;
+import com.example.rural_education_platform.dto.Result;
 import com.example.rural_education_platform.entity.TeachingResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ResponseEntity;

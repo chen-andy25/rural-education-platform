@@ -1,4 +1,4 @@
-package com.example.rural_education_platform.DTO;
+package com.example.rural_education_platform.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import lombok.Data;

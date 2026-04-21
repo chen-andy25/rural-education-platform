@@ -1,8 +1,8 @@
 package com.example.rural_education_platform.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.example.rural_education_platform.DTO.LearningProgressDTO;
-import com.example.rural_education_platform.DTO.Result;
+import com.example.rural_education_platform.dto.LearningProgressDTO;
+import com.example.rural_education_platform.dto.Result;
 import com.example.rural_education_platform.entity.LearningProgress;
 
 public interface LearningProgressService extends IService<LearningProgress> {

@@ -1,4 +1,4 @@
-package com.example.rural_education_platform.VO.common;
+package com.example.rural_education_platform.vo.common;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;

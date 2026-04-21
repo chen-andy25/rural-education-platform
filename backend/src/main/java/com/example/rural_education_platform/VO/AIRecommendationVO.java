@@ -1,8 +1,8 @@
-package com.example.rural_education_platform.VO;
-//com.example.rural_education_platform.DTO.StudentDTO
+package com.example.rural_education_platform.vo;
+//com.example.rural_education_platform.dto.StudentDTO
 
-import com.example.rural_education_platform.DTO.StudentDTO;
-import com.example.rural_education_platform.DTO.TeacherDTO;
+import com.example.rural_education_platform.dto.StudentDTO;
+import com.example.rural_education_platform.dto.TeacherDTO;
 import lombok.Data;
 import java.util.Date;
 

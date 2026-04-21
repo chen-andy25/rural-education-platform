@@ -1,9 +1,9 @@
 package com.example.rural_education_platform.assembler;
 
-import com.example.rural_education_platform.DTO.StudentDTO;
-import com.example.rural_education_platform.DTO.UserDTO;
-import com.example.rural_education_platform.VO.parent.ParentChildRowVO;
-import com.example.rural_education_platform.VO.teacher.TeacherStudentRowVO;
+import com.example.rural_education_platform.dto.StudentDTO;
+import com.example.rural_education_platform.dto.UserDTO;
+import com.example.rural_education_platform.vo.parent.ParentChildRowVO;
+import com.example.rural_education_platform.vo.teacher.TeacherStudentRowVO;
 import org.springframework.stereotype.Component;
 
 @Component

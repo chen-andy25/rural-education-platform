@@ -1,4 +1,4 @@
-package com.example.rural_education_platform.VO.teacher;
+package com.example.rural_education_platform.vo.teacher;
 
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.annotation.JsonNaming;

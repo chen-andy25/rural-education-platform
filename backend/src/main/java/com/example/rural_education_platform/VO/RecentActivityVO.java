@@ -1,4 +1,4 @@
-package com.example.rural_education_platform.VO;
+package com.example.rural_education_platform.vo;
 
 import lombok.Data;
 import java.util.Date;

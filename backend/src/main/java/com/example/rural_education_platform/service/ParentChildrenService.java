@@ -1,9 +1,9 @@
 package com.example.rural_education_platform.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.example.rural_education_platform.DTO.BindChildDTO;
-import com.example.rural_education_platform.DTO.Result;
-import com.example.rural_education_platform.DTO.UpdateChildDTO;
+import com.example.rural_education_platform.dto.BindChildDTO;
+import com.example.rural_education_platform.dto.Result;
+import com.example.rural_education_platform.dto.UpdateChildDTO;
 import com.example.rural_education_platform.entity.Student;
 
 public interface ParentChildrenService extends IService<Student> {

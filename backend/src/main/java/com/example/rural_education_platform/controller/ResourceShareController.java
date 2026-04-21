@@ -1,7 +1,7 @@
 package com.example.rural_education_platform.controller;
 
-import com.example.rural_education_platform.DTO.ResourceShareRequestDTO;
-import com.example.rural_education_platform.DTO.Result;
+import com.example.rural_education_platform.dto.ResourceShareRequestDTO;
+import com.example.rural_education_platform.dto.Result;
 import com.example.rural_education_platform.service.ResourceShareService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;

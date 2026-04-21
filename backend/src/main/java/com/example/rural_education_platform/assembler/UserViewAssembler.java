@@ -1,7 +1,7 @@
 package com.example.rural_education_platform.assembler;
 
-import com.example.rural_education_platform.DTO.UserDTO;
-import com.example.rural_education_platform.VO.admin.AdminUserRowVO;
+import com.example.rural_education_platform.dto.UserDTO;
+import com.example.rural_education_platform.vo.admin.AdminUserRowVO;
 import org.springframework.stereotype.Component;
 
 @Component

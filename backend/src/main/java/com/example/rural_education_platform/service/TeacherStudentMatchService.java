@@ -1,11 +1,11 @@
 package com.example.rural_education_platform.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.example.rural_education_platform.DTO.Result;
-import com.example.rural_education_platform.DTO.MatchDTO;
-import com.example.rural_education_platform.DTO.CreateMatchDTO;
-import com.example.rural_education_platform.DTO.UpdateMatchStatusDTO;
-import com.example.rural_education_platform.VO.AIRecommendationVO;
+import com.example.rural_education_platform.dto.Result;
+import com.example.rural_education_platform.dto.MatchDTO;
+import com.example.rural_education_platform.dto.CreateMatchDTO;
+import com.example.rural_education_platform.dto.UpdateMatchStatusDTO;
+import com.example.rural_education_platform.vo.AIRecommendationVO;
 import com.example.rural_education_platform.entity.TeacherStudentMatch;
 
 import java.util.List;
