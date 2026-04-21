@@ -1,0 +1,31 @@
+.page {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 40px 20px;
+}
+
+.card {
+    width: min(520px, 100%);
+}
+
+.content {
+    display: grid;
+    justify-items: center;
+    gap: 16px;
+    text-align: center;
+}
+
+.title {
+    font-family: var(--font-heading);
+    font-size: 1.8rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--color-foreground);
+}
+
+.subtitle {
+    max-width: 42ch;
+    color: var(--text-muted);
+    line-height: 1.75;
+}

@@ -1,0 +1,25 @@
+.toolbarInput {
+    min-width: min(360px, 100%);
+}
+
+.card {
+    height: 100%;
+}
+
+.cardBody {
+    display: grid;
+    gap: 12px;
+}
+
+.cardHeader {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: center;
+}
+
+.name {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--color-foreground);
+}

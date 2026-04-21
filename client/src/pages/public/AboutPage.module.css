@@ -1,0 +1,62 @@
+.page {
+    display: grid;
+    gap: 24px;
+}
+
+.valueCard {
+    height: 100%;
+    display: grid;
+    align-content: flex-start;
+    gap: 10px;
+}
+
+.valueTitle,
+.contactTitle {
+    font-family: var(--font-heading);
+    font-weight: 700;
+    color: var(--color-foreground);
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+}
+
+.valueTitle {
+    font-size: 1.35rem;
+}
+
+.valueText {
+    color: var(--text-muted) !important;
+    line-height: 1.75;
+}
+
+.contactCard {
+    display: grid;
+    gap: 18px;
+}
+
+.contactTitle {
+    font-size: 1.6rem;
+}
+
+.contactList {
+    display: grid;
+    gap: 12px;
+}
+
+.contactItem {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(222, 216, 207, 0.72);
+}
+
+.contactItem:last-child {
+    padding-bottom: 0;
+    border-bottom: none;
+}
+
+.contactLabel {
+    color: var(--text-muted);
+}

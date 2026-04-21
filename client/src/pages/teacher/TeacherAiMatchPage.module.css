@@ -1,0 +1,22 @@
+.cardBody {
+    display: grid;
+    gap: 10px;
+}
+
+.cardHeader {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: center;
+}
+
+.studentName {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--color-foreground);
+}
+
+.reason {
+    color: var(--text-muted);
+    line-height: 1.7;
+}

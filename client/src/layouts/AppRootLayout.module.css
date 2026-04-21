@@ -1,0 +1,25 @@
+.root {
+    min-height: 100vh;
+    color: var(--text-primary);
+    background: var(--bg-page);
+    --app-accent: var(--color-primary);
+    --app-accent-soft: rgba(93, 112, 82, 0.12);
+    --app-accent-contrast: var(--color-primary-foreground);
+}
+
+.skipLink {
+    position: absolute;
+    left: 16px;
+    top: -120px;
+    z-index: 2000;
+    padding: 10px 16px;
+    border-radius: var(--radius-full);
+    background: var(--app-accent);
+    color: var(--app-accent-contrast);
+    box-shadow: var(--shadow-soft);
+    transition: top var(--duration-fast) ease;
+}
+
+.skipLink:focus {
+    top: 16px;
+}

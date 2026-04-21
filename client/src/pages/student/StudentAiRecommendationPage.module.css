@@ -1,0 +1,45 @@
+.card {
+    height: 100%;
+}
+
+.cardBody {
+    display: grid;
+    gap: 12px;
+}
+
+.cardHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.teacherName {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--color-foreground);
+}
+
+.metaText,
+.specialties {
+    color: var(--text-muted);
+}
+
+.specialties {
+    font-size: 13px;
+    line-height: 1.75;
+}
+
+.rating {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 18px;
+    font-weight: 700;
+    color: #c18c5d;
+}
+
+.reasonText {
+    font-size: 12px;
+    line-height: 1.7;
+}

@@ -1,0 +1,150 @@
+.page {
+    background: transparent;
+}
+
+.heroActions {
+    justify-content: center;
+}
+
+.section {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 0 24px 56px;
+}
+
+.sectionBottom {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 0 24px 72px;
+}
+
+.hoverCard {
+    height: 100%;
+    border-radius: var(--radius-md) !important;
+    transition: box-shadow var(--duration-fast) ease !important;
+}
+
+.hoverCard:hover {
+    box-shadow: 0 16px 36px -28px rgba(44, 44, 36, 0.28) !important;
+}
+
+.featureCard,
+.roleCard {
+    display: grid;
+    align-content: flex-start;
+    gap: 10px;
+}
+
+.featureIcon {
+    width: 56px;
+    height: 56px;
+    display: inline-grid;
+    place-items: center;
+    border-radius: 20px;
+    font-size: 28px;
+}
+
+.featureIconMoss {
+    background: rgba(93, 112, 82, 0.12);
+    color: #5d7052;
+}
+
+.featureIconForest {
+    background: rgba(107, 127, 94, 0.12);
+    color: #6b7f5e;
+}
+
+.featureIconTerracotta {
+    background: rgba(168, 84, 72, 0.12);
+    color: #a85448;
+}
+
+.featureIconAmber {
+    background: rgba(193, 140, 93, 0.14);
+    color: #c18c5d;
+}
+
+.featureIconStone {
+    background: rgba(122, 110, 93, 0.14);
+    color: #7a6e5d;
+}
+
+.featureIconLeaf {
+    background: rgba(139, 158, 124, 0.16);
+    color: #8b9e7c;
+}
+
+.featureTitle,
+.roleTitle {
+    font-family: var(--font-heading);
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--color-foreground);
+    letter-spacing: -0.02em;
+}
+
+.featureTitle {
+    font-size: 1.2rem;
+}
+
+.cardDesc {
+    color: var(--text-muted) !important;
+    font-size: 13.5px;
+    line-height: 1.7;
+}
+
+.roleIcon {
+    font-size: 32px;
+    line-height: 1;
+}
+
+.roleTitle {
+    font-size: 1.35rem;
+}
+
+.footer {
+    text-align: center;
+    padding: 24px 24px;
+    border-top: 1px solid var(--color-border);
+    color: var(--text-muted);
+    font-size: 13px;
+}
+
+.footerLinks {
+    margin-bottom: 8px;
+}
+
+.footerLinks a {
+    color: var(--color-primary);
+    font-weight: 500;
+}
+
+.footerLinks a:hover {
+    color: var(--color-secondary);
+}
+
+@media (max-width: 768px) {
+    .section,
+    .sectionBottom {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-bottom: 44px;
+    }
+
+    .heroActions {
+        width: 100%;
+    }
+
+    .heroActions :global(.ant-space-item) {
+        display: flex;
+        flex: 1 1 100%;
+    }
+
+    .heroActions a {
+        width: 100%;
+    }
+
+    .heroActions a :global(.ant-btn) {
+        width: 100%;
+    }
+}

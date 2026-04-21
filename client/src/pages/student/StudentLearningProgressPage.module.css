@@ -1,0 +1,33 @@
+.subjectHeader {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+
+.subjectTitle {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--color-foreground);
+}
+
+.subjectTarget,
+.subjectNotes,
+.subjectUpdated {
+    color: var(--text-muted);
+}
+
+.subjectTarget {
+    font-size: 12px;
+}
+
+.subjectNotes {
+    margin-top: 8px;
+    font-size: 12px;
+}
+
+.subjectUpdated {
+    margin-top: 6px;
+    font-size: 11px;
+}

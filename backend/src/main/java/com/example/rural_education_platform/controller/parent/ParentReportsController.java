@@ -1,0 +1,21 @@
+package com.example.rural_education_platform.controller.parent;
+
+import com.example.rural_education_platform.DTO.Result;
+import com.example.rural_education_platform.service.ParentAssessmentViewService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/parent/reports")
+public class ParentReportsController {
+
+    @Autowired
+    private ParentAssessmentViewService parentAssessmentViewService;
+
+    @GetMapping
+    public Result getReports() {
+        return parentAssessmentViewService.getReports();
+    }
+}

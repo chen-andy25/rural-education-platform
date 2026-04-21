@@ -1,0 +1,327 @@
+.scaffold {
+    display: grid;
+    gap: 20px;
+}
+
+.hero {
+    position: relative;
+    padding: 8px 0 12px;
+}
+
+.heroInner {
+    position: relative;
+    display: grid;
+    gap: 20px;
+    padding: 28px;
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.94);
+    border: 1px solid rgba(222, 216, 207, 0.88);
+    box-shadow: 0 18px 36px -28px rgba(44, 44, 36, 0.28);
+}
+
+.heroInner::before,
+.heroInner::after {
+    display: none;
+}
+
+.heroInner::before {
+    content: none;
+}
+
+.heroInner::after {
+    content: none;
+}
+
+.heroContent {
+    position: relative;
+    display: grid;
+    gap: 16px;
+    z-index: 1;
+}
+
+.heroSplit {
+    grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.85fr);
+    align-items: center;
+}
+
+.heroCentered .heroContent {
+    justify-items: center;
+    text-align: center;
+}
+
+.heroTitle {
+    margin: 0;
+    font-family: var(--font-heading);
+    font-size: clamp(2rem, 4vw, 3.4rem);
+    line-height: 1.12;
+    letter-spacing: -0.03em;
+    color: var(--color-foreground);
+}
+
+.heroDescription {
+    max-width: 56ch;
+    color: var(--text-muted);
+    font-size: 15px;
+    line-height: 1.75;
+}
+
+.heroActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.heroAside {
+    position: relative;
+    z-index: 1;
+}
+
+.authShell {
+    min-height: auto;
+    display: grid;
+    place-items: center;
+    padding: 8px 0;
+}
+
+.authPanel {
+    width: min(100%, 520px);
+}
+
+.metricGrid {
+    display: grid;
+    gap: 16px;
+}
+
+.metricCard {
+    position: relative;
+    height: 100%;
+}
+
+.metricCardAccent {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 64px;
+    height: 64px;
+    border-bottom-right-radius: 24px;
+    background: linear-gradient(180deg, var(--app-accent), color-mix(in srgb, var(--app-accent) 65%, white));
+    opacity: 0.08;
+    pointer-events: none;
+}
+
+.metricCardContent {
+    position: relative;
+    display: grid;
+    gap: 12px;
+    min-height: 136px;
+}
+
+.metricCardTop {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+}
+
+.metricLabel {
+    color: var(--text-muted);
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 0.01em;
+}
+
+.metricValue {
+    margin: 0;
+    font-family: var(--font-heading);
+    font-size: clamp(1.9rem, 3vw, 2.5rem);
+    font-weight: 700;
+    color: var(--color-foreground);
+    letter-spacing: -0.04em;
+    line-height: 1;
+}
+
+.metricHint {
+    color: var(--text-muted);
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+.filterToolbar {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+
+.filterToolbarCompact {
+    gap: 10px;
+}
+
+.filterPrimary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    flex: 1;
+    min-width: 0;
+}
+
+.filterActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: flex-end;
+}
+
+.tableShell {
+    display: grid;
+    gap: 18px;
+}
+
+.tableHeader {
+    display: grid;
+    gap: 14px;
+}
+
+.tableSummary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.tableWrap {
+    min-width: 0;
+}
+
+.formSection {
+    display: grid;
+    gap: 18px;
+}
+
+.formActions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.notice {
+    border-radius: var(--radius-lg);
+    border: 1px solid rgba(222, 216, 207, 0.82);
+}
+
+.noticeInfo {
+    background: rgba(93, 112, 82, 0.08);
+}
+
+.noticeSuccess {
+    background: rgba(93, 112, 82, 0.12);
+}
+
+.noticeWarning {
+    background: rgba(193, 140, 93, 0.12);
+}
+
+.noticeError {
+    background: rgba(168, 84, 72, 0.1);
+}
+
+.chartPanel {
+    height: 100%;
+}
+
+.chatShell {
+    display: grid;
+    gap: 18px;
+}
+
+.chatGrid {
+    display: grid;
+    grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
+    gap: 16px;
+    align-items: stretch;
+}
+
+.chatSidebar,
+.chatContent {
+    min-height: 520px;
+}
+
+.chatContent :global(.ant-card-body),
+.chatSidebar :global(.ant-card-body) {
+    height: 100%;
+}
+
+.chatBody {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+}
+
+.chatSectionTitle {
+    margin-bottom: 12px;
+    font-family: var(--font-heading);
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--color-foreground);
+    letter-spacing: -0.02em;
+}
+
+.chatMessages {
+    flex: 1;
+    min-height: 0;
+}
+
+.chatComposer {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(222, 216, 207, 0.72);
+}
+
+.workbench {
+    display: grid;
+    gap: 18px;
+}
+
+.workbenchGrid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.24fr) minmax(300px, 0.92fr);
+    gap: 16px;
+    align-items: stretch;
+}
+
+.workbenchMain,
+.workbenchAside {
+    height: 100%;
+}
+
+.workbenchMain :global(.ant-card-body),
+.workbenchAside :global(.ant-card-body) {
+    height: 100%;
+}
+
+@media (max-width: 1024px) {
+    .heroSplit,
+    .chatGrid,
+    .workbenchGrid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 768px) {
+    .hero {
+        padding-top: 0;
+    }
+
+    .heroInner {
+        padding: 22px 18px;
+    }
+
+    .heroActions,
+    .filterActions {
+        width: 100%;
+    }
+
+    .authShell {
+        min-height: auto;
+    }
+}

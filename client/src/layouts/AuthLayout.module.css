@@ -1,0 +1,20 @@
+.layout {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 20px 40px;
+    background: linear-gradient(180deg, #f8f5ef 0%, var(--bg-page) 100%);
+}
+
+.main {
+    width: min(560px, 100%);
+}
+
+@media (max-width: 768px) {
+    .layout {
+        padding-inline: 12px;
+        padding-top: 16px;
+        align-items: flex-start;
+    }
+}

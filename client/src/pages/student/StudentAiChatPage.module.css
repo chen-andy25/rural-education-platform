@@ -1,0 +1,86 @@
+.aside {
+    display: grid;
+    gap: 12px;
+}
+
+.asideTitle {
+    font-weight: 700;
+    color: var(--color-foreground);
+}
+
+.asideList {
+    margin: 0;
+    padding-left: 18px;
+    color: var(--text-muted);
+    line-height: 1.8;
+}
+
+.asideHint {
+    font-size: 12px;
+    color: var(--text-muted);
+    line-height: 1.7;
+}
+
+.chatMain {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-height: 460px;
+}
+
+.chatViewport {
+    flex: 1;
+    overflow-y: auto;
+}
+
+.chatRow {
+    display: flex;
+    justify-content: flex-start;
+    margin-bottom: 12px;
+}
+
+.chatRowMine {
+    justify-content: flex-end;
+}
+
+.chatStack {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.assistantAvatar {
+    background-color: var(--app-accent) !important;
+}
+
+.assistantAvatarSimulated {
+    background-color: #c18c5d !important;
+}
+
+.userAvatar {
+    background-color: #6b7f5e !important;
+}
+
+.messageCard {
+    max-width: 72%;
+}
+
+.messageBody {
+    margin: 0 !important;
+    white-space: pre-wrap;
+}
+
+.messageTime {
+    font-size: 11px;
+    color: var(--text-muted) !important;
+}
+
+.composer {
+    width: 100%;
+}
+
+@media (max-width: 768px) {
+    .messageCard {
+        max-width: 84%;
+    }
+}

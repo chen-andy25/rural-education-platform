@@ -1,0 +1,45 @@
+.card {
+    height: 100%;
+}
+
+.cardBody {
+    display: grid;
+    gap: 12px;
+}
+
+.cardHeader {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: flex-start;
+}
+
+.name {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--color-foreground);
+}
+
+.subject,
+.message,
+.time {
+    color: var(--text-muted);
+}
+
+.subject {
+    font-size: 13px;
+}
+
+.message {
+    line-height: 1.7;
+}
+
+.time {
+    font-size: 12px;
+}
+
+.actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}

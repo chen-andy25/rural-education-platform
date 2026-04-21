@@ -1,0 +1,17 @@
+.titleCell {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.titleText {
+    font-weight: 700;
+}
+
+.docIcon {
+    color: var(--app-accent);
+}
+
+.videoIcon {
+    color: #a85448;
+}

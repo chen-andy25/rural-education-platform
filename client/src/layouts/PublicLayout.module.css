@@ -1,0 +1,100 @@
+.layout {
+    min-height: 100vh;
+    padding: 16px 20px 56px;
+    background: linear-gradient(180deg, #f8f5ef 0%, var(--bg-page) 100%);
+}
+
+.nav {
+    position: sticky;
+    top: 16px;
+    z-index: 20;
+    width: min(var(--container-xl), 100%);
+    margin: 0 auto 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px 18px;
+    padding: 14px 18px;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.92);
+    border: 1px solid rgba(222, 216, 207, 0.9);
+    box-shadow: 0 12px 30px -24px rgba(44, 44, 36, 0.28);
+}
+
+.brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 800;
+    color: var(--color-foreground);
+    flex-shrink: 0;
+}
+
+.brandIcon {
+    width: 38px;
+    height: 38px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 16px;
+    background: var(--app-accent);
+    color: var(--app-accent-contrast);
+}
+
+.links {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    flex: 1 1 240px;
+    min-width: 0;
+}
+
+.link {
+    padding: 9px 14px;
+    border-radius: 12px;
+    color: var(--text-muted);
+    font-weight: 700;
+    transition: color var(--duration-fast) ease, background-color var(--duration-fast) ease;
+}
+
+.linkActive,
+.link:hover {
+    color: var(--app-accent);
+    background: var(--app-accent-soft);
+}
+
+.actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+}
+
+.main {
+    width: min(var(--container-xl), 100%);
+    margin: 0 auto;
+    min-width: 0;
+}
+
+@media (max-width: 768px) {
+    .layout {
+        padding-inline: 12px;
+        padding-top: 12px;
+    }
+
+    .nav {
+        border-radius: 16px;
+        padding: 14px;
+    }
+
+    .brand,
+    .links,
+    .actions {
+        justify-content: center;
+        width: 100%;
+    }
+}
