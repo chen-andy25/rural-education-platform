@@ -1,11 +1,13 @@
 import { Button, Input, Modal, Row, Col, Space } from '../../components/common/primitives';
 import { CheckOutlined, CloseOutlined, MessageOutlined } from '@ant-design/icons';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../../api';
+import { useDashboardRealtime } from '../../hooks';
 import { useUserStore } from '../../store/userStore';
 import {
     AppButton,
+    CardTitle,
     EmptyState,
     MetricGrid,
     PageScaffold,
@@ -26,7 +28,7 @@ const StudentMatchesPage = () => {
     const [selectedMatch, setSelectedMatch] = useState(null);
     const [rejectReason, setRejectReason] = useState('');
 
-    const fetchMatches = async () => {
+    const fetchMatches = useCallback(async () => {
         setLoading(true);
         try {
             const response = await api.get('/student/matches/list');
@@ -41,18 +43,25 @@ const StudentMatchesPage = () => {
                 requestMessage: item.requestMessage || item.request_message || '',
                 createdAt: item.createdAt || item.created_at,
                 studentConfirm: item.studentConfirm ?? item.student_confirm,
-                teacherConfirm: item.teacherConfirm ?? item.teacher_confirm
+                teacherConfirm: item.teacherConfirm ?? item.teacher_confirm,
+                canStudentConfirm: item.canStudentConfirm ?? item.can_student_confirm,
+                canMessage: item.canMessage ?? item.can_message
             }));
 
             setRows(formatted);
         } finally {
             setLoading(false);
         }
-    };
+    }, []);
 
     useEffect(() => {
         fetchMatches();
     }, []);
+
+    useDashboardRealtime({
+        onRefresh: fetchMatches,
+        scopes: ['matches']
+    });
 
     const handleConfirm = async (matchId) => {
         setActionLoading(matchId);
@@ -108,8 +117,8 @@ const StudentMatchesPage = () => {
             <Row gutter={[16, 16]}>
                 {rows.map((record) => {
                     const config = statusConfig[record.status] || { tone: 'neutral', label: record.status };
-                    const isMatched = record.status === 'matched';
-                    const isPending = record.status === 'pending' && !record.studentConfirm;
+                    const isMatched = Boolean(record.canMessage) || record.status === 'matched';
+                    const isPending = Boolean(record.canStudentConfirm);
 
                     return (
                         <Col xs={24} md={12} key={record.id}>
@@ -117,7 +126,7 @@ const StudentMatchesPage = () => {
                                 <div className={styles.cardBody}>
                                     <div className={styles.cardHeader}>
                                         <div>
-                                            <div className={styles.name}>{record.teacherName}</div>
+                                            <CardTitle size="sm">{record.teacherName}</CardTitle>
                                             <div className={styles.subject}>{record.teacherSubject}</div>
                                         </div>
                                         <StatusTag tone={config.tone}>{config.label}</StatusTag>

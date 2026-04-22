@@ -12,6 +12,7 @@
 - `06-local-deployment.md`：本地部署与验证指南
 - `07-role-accounts.md`：测试账号说明
 - `08-directory-structure-proposal.md`：目录结构改造提案
+- `09-role-architecture.md`：按角色梳理的项目结构与请求链路（分工汇报用）
 
 ## 2. 建议阅读顺序
 

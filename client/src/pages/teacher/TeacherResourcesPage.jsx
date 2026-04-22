@@ -1,13 +1,22 @@
-import { Button, Form, Input, Modal, Select, Space, Upload } from '../../components/common/primitives';
+import { Button, Form, Input, Modal, Select, Space, Upload, message } from '../../components/common/primitives';
 import { ShareAltOutlined, UploadOutlined } from '@ant-design/icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import api from '../../api';
+import { downloadFile } from '../../utils/download';
 import {
     DataTableShell,
     FormSection,
     PageScaffold,
     StatusTag
 } from '../../components/common';
+
+const MATCH_STATUS_LABELS = {
+    pending: '待学生确认',
+    pending_parent: '待家长确认',
+    matched: '已建立辅导'
+};
+
+const getStudentRow = (row) => row?.student || row || {};
 
 const TeacherResourcesPage = () => {
     const [loading, setLoading] = useState(false);
@@ -67,6 +76,15 @@ const TeacherResourcesPage = () => {
         await fetchRows();
     }, [fetchRows]);
 
+    const handleDownload = useCallback(async (resource) => {
+        if (!resource?.id) return;
+        try {
+            await downloadFile(`/teacher/resources/${resource.id}/download`, resource.title || 'teaching-resource');
+        } catch (error) {
+            message.error(error?.response?.data?.message || '资源下载失败');
+        }
+    }, []);
+
     const handleOpenShare = useCallback((resource) => {
         setSharingResource(resource);
         setSelectedStudents([]);
@@ -102,7 +120,7 @@ const TeacherResourcesPage = () => {
     const studentOptions = useMemo(() =>
         students.map((s) => ({
             value: s.student_id || s.id,
-            label: `${s.student_name || s.name || '未命名学生'} (${s.grade || '未知年级'})`
+            label: `${s.student_name || getStudentRow(s).user?.name || s.name || '未命名学生'} (${getStudentRow(s).grade || s.grade || '未知年级'}) · ${MATCH_STATUS_LABELS[s.match_status] || '有效关系'}`
         })),
         [students]
     );
@@ -156,7 +174,7 @@ const TeacherResourcesPage = () => {
                             render: (_, row) => (
                                 <Space>
                                     <Button size="small" icon={<ShareAltOutlined />} onClick={() => handleOpenShare(row)}>分享</Button>
-                                    <Button size="small" onClick={() => window.open(`/teacher/resources/${row.id}/download`, '_blank')}>下载</Button>
+                                    <Button size="small" onClick={() => void handleDownload(row)}>下载</Button>
                                     <Button size="small" danger onClick={() => onDelete(row.id)}>删除</Button>
                                 </Space>
                             )
@@ -178,7 +196,7 @@ const TeacherResourcesPage = () => {
                     />
                 </div>
                 <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
-                    <Button onClick={handleShareToAll} loading={sharing}>分享给所有匹配学生</Button>
+                    <Button onClick={handleShareToAll} loading={sharing}>分享给所有有效学生</Button>
                     <Button type="primary" onClick={handleShare} loading={sharing} disabled={selectedStudents.length === 0}>分享给选中学生</Button>
                 </Space>
             </Modal>

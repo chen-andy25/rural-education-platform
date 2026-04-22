@@ -18,9 +18,13 @@ const HeroSection = ({
                         title={title}
                         subtitle={description}
                         eyebrow={badge}
-                        actions={actions}
                         centered={centered}
                     />
+                    {actions ? (
+                        <div className={[styles.heroActions, centered && styles.heroActionsCentered].filter(Boolean).join(' ')}>
+                            {actions}
+                        </div>
+                    ) : null}
                     {children}
                 </div>
                 {aside ? <div className={styles.heroAside}>{aside}</div> : null}

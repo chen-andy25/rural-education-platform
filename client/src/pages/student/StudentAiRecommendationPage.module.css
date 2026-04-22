@@ -11,13 +11,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-}
-
-.teacherName {
-    font-size: 1.05rem;
-    font-weight: 700;
-    color: var(--color-foreground);
+    gap: var(--space-3);
 }
 
 .metaText,

@@ -1,6 +1,7 @@
 package com.example.rural_education_platform.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.example.rural_education_platform.constant.MatchStatusConstants;
 import com.example.rural_education_platform.dto.Result;
 import com.example.rural_education_platform.entity.Message;
 import com.example.rural_education_platform.entity.PsychologicalAssessment;
@@ -57,12 +58,17 @@ public class TeacherDashboardServiceImpl extends AbstractRoleAwareService<UserMa
 
         QueryWrapper<TeacherStudentMatch> matchQuery = new QueryWrapper<>();
         matchQuery.eq("teacher_id", teacher.getId())
-                .eq("status", "matched");
-        Long matchedStudentsCount = teacherStudentMatchMapper.selectCount(matchQuery);
+                .in("status", MatchStatusConstants.ACTIVE_STATUSES);
+        Long activeStudentsCount = teacherStudentMatchMapper.selectCount(matchQuery);
+
+        QueryWrapper<TeacherStudentMatch> matchedQuery = new QueryWrapper<>();
+        matchedQuery.eq("teacher_id", teacher.getId())
+                .eq("status", MatchStatusConstants.MATCHED);
+        Long matchedStudentsCount = teacherStudentMatchMapper.selectCount(matchedQuery);
 
         QueryWrapper<TeacherStudentMatch> pendingMatchQuery = new QueryWrapper<>();
         pendingMatchQuery.eq("teacher_id", teacher.getId())
-                .in("status", "pending", "pending_parent");
+                .in("status", MatchStatusConstants.PENDING, MatchStatusConstants.PENDING_PARENT);
         Long pendingMatchCount = teacherStudentMatchMapper.selectCount(pendingMatchQuery);
 
         QueryWrapper<PsychologicalAssessment> assessmentQuery = new QueryWrapper<>();
@@ -80,11 +86,12 @@ public class TeacherDashboardServiceImpl extends AbstractRoleAwareService<UserMa
 
         Map<String, Integer> subjectDistribution = new LinkedHashMap<>();
         if (teacher.getSubject() != null && !teacher.getSubject().isBlank()) {
-            subjectDistribution.put(teacher.getSubject(), matchedStudentsCount.intValue());
+            subjectDistribution.put(teacher.getSubject(), activeStudentsCount.intValue());
         }
 
         TeacherDashboardStatsVO payload = new TeacherDashboardStatsVO();
-        payload.setTotalStudents(matchedStudentsCount.intValue());
+        payload.setTotalStudents(activeStudentsCount.intValue());
+        payload.setMatchedStudents(matchedStudentsCount.intValue());
         payload.setPendingMatches(pendingMatchCount.intValue());
         payload.setCompletedAssessments(assessmentCount.intValue());
         payload.setResourcesCount(resourceCount.intValue());
@@ -102,7 +109,7 @@ public class TeacherDashboardServiceImpl extends AbstractRoleAwareService<UserMa
 
         QueryWrapper<TeacherStudentMatch> pendingMatchQuery = new QueryWrapper<>();
         pendingMatchQuery.eq("teacher_id", teacher.getId())
-                .in("status", "pending", "pending_parent")
+                .in("status", MatchStatusConstants.PENDING, MatchStatusConstants.PENDING_PARENT)
                 .orderByDesc("created_at");
         List<TeacherStudentMatch> pendingMatches = teacherStudentMatchMapper.selectList(pendingMatchQuery);
 
@@ -116,12 +123,12 @@ public class TeacherDashboardServiceImpl extends AbstractRoleAwareService<UserMa
             tasks.add(task);
         }
 
-        QueryWrapper<TeacherStudentMatch> matchedQuery = new QueryWrapper<>();
-        matchedQuery.eq("teacher_id", teacher.getId())
-                .eq("status", "matched");
-        List<TeacherStudentMatch> matchedStudents = teacherStudentMatchMapper.selectList(matchedQuery);
+        QueryWrapper<TeacherStudentMatch> activeQuery = new QueryWrapper<>();
+        activeQuery.eq("teacher_id", teacher.getId())
+                .in("status", MatchStatusConstants.ACTIVE_STATUSES);
+        List<TeacherStudentMatch> activeStudents = teacherStudentMatchMapper.selectList(activeQuery);
 
-        for (TeacherStudentMatch match : matchedStudents) {
+        for (TeacherStudentMatch match : activeStudents) {
             QueryWrapper<PsychologicalAssessment> assessmentCheck = new QueryWrapper<>();
             assessmentCheck.eq("student_id", match.getStudentId())
                     .eq("assessor_id", currentUserId);

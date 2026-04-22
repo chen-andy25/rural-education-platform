@@ -1,10 +1,12 @@
 package com.example.rural_education_platform.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.example.rural_education_platform.dto.AdminAIConfigUpdateDTO;
 import com.example.rural_education_platform.dto.Result;
 import com.example.rural_education_platform.dto.UpdateSystemSettingDTO;
 import com.example.rural_education_platform.entity.SystemSetting;
 
+import java.util.Collection;
 import java.util.Map;
 
 public interface SystemSettingService extends IService<SystemSetting> {
@@ -22,6 +24,12 @@ public interface SystemSettingService extends IService<SystemSetting> {
      * @return 更新后的系统设置
      */
     Result updateSettings(Map<String, Object> settings);
+
+    Result getAiConfig();
+
+    Result updateAiConfig(AdminAIConfigUpdateDTO dto);
+
+    Map<String, String> getSettingsByKeys(Collection<String> keys);
 
     /**
      * 运行时重新加载动态配置

@@ -4,7 +4,10 @@ import { Client } from '@stomp/stompjs';
 let stompClient = null;
 let currentToken = null;
 const subscriptions = {};
-const userListeners = new Map();
+const listenerGroups = {
+    chat: new Map(),
+    events: new Map()
+};
 const onConnectListeners = new Set();
 
 const resetSubscriptions = () => {
@@ -14,13 +17,18 @@ const resetSubscriptions = () => {
     });
 };
 
+const clearListenerGroups = () => {
+    Object.values(listenerGroups).forEach((listeners) => listeners.clear());
+};
+
 const reportSocketError = (message, error) => {
     console.error(`[socket] ${message}`, error);
 };
 
-const dispatchToUserListeners = (userId, payload) => {
-    const listeners = userListeners.get(String(userId));
+const dispatchChatListeners = (userId, payload) => {
+    const listeners = listenerGroups.chat.get(String(userId));
     if (!listeners) return;
+
     listeners.forEach((listener) => {
         if (payload.event === 'chat:refresh' && listener.onRefresh) {
             listener.onRefresh();
@@ -31,20 +39,70 @@ const dispatchToUserListeners = (userId, payload) => {
     });
 };
 
-const ensureUserSubscription = (client, userId) => {
-    if (!client?.connected) return;
+const dispatchEventListeners = (userId, payload) => {
+    const listeners = listenerGroups.events.get(String(userId));
+    if (!listeners) return;
 
-    const subscriptionKey = String(userId);
-    if (subscriptions[subscriptionKey]) return;
-
-    subscriptions[subscriptionKey] = client.subscribe(`/user/${userId}/queue/chat`, (message) => {
-        try {
-            const payload = JSON.parse(message.body);
-            dispatchToUserListeners(userId, payload);
-        } catch (error) {
-            reportSocketError('STOMP message parse error', error);
+    listeners.forEach((listener) => {
+        if (payload.event === 'dashboard:refresh' && listener.onDashboardRefresh) {
+            listener.onDashboardRefresh(payload);
+        }
+        if (listener.onEvent) {
+            listener.onEvent(payload);
         }
     });
+};
+
+const dispatchPayload = (channel, userId, payload) => {
+    if (channel === 'chat') {
+        dispatchChatListeners(userId, payload);
+        return;
+    }
+    if (channel === 'events') {
+        dispatchEventListeners(userId, payload);
+    }
+};
+
+const ensureChannelSubscription = (client, userId, channel) => {
+    if (!client?.connected) return;
+
+    const subscriptionKey = `${channel}:${userId}`;
+    if (subscriptions[subscriptionKey]) return;
+
+    subscriptions[subscriptionKey] = client.subscribe(`/user/${userId}/queue/${channel}`, (message) => {
+        try {
+            const payload = JSON.parse(message.body);
+            dispatchPayload(channel, userId, payload);
+        } catch (error) {
+            reportSocketError(`STOMP ${channel} message parse error`, error);
+        }
+    });
+};
+
+const subscribeToChannel = (channel, client, userId, listener) => {
+    const userKey = String(userId);
+    const group = listenerGroups[channel];
+
+    if (!group.has(userKey)) {
+        group.set(userKey, new Set());
+    }
+    group.get(userKey).add(listener);
+    ensureChannelSubscription(client, userId, channel);
+
+    return () => {
+        const listeners = group.get(userKey);
+        if (!listeners) return;
+
+        listeners.delete(listener);
+        if (listeners.size > 0) {
+            return;
+        }
+
+        group.delete(userKey);
+        const subscriptionKey = `${channel}:${userId}`;
+        subscriptions[subscriptionKey]?.unsubscribe?.();
+        delete subscriptions[subscriptionKey];
+    };
 };
 
 export const getOrCreateSocket = (accessToken) => {
@@ -57,7 +115,7 @@ export const getOrCreateSocket = (accessToken) => {
         }
         stompClient = null;
         resetSubscriptions();
-        userListeners.clear();
+        clearListenerGroups();
     }
 
     if (!stompClient) {
@@ -71,7 +129,9 @@ export const getOrCreateSocket = (accessToken) => {
             heartbeatOutgoing: 10000,
             onConnect: () => {
                 resetSubscriptions();
-                userListeners.forEach((_, userId) => ensureUserSubscription(stompClient, userId));
+                Object.entries(listenerGroups).forEach(([channel, listeners]) => {
+                    listeners.forEach((_, userId) => ensureChannelSubscription(stompClient, userId, channel));
+                });
                 onConnectListeners.forEach((listener) => listener(stompClient));
             },
             onDisconnect: () => {
@@ -95,33 +155,15 @@ export const registerOnConnect = (listener) => {
     };
 };
 
-export const subscribeToUser = (client, userId, callbacks) => {
-    const userKey = String(userId);
-    const listener = {
-        onRefresh: callbacks?.onRefresh,
-        onMessage: callbacks?.onMessage
-    };
+export const subscribeToUser = (client, userId, callbacks) => subscribeToChannel('chat', client, userId, {
+    onRefresh: callbacks?.onRefresh,
+    onMessage: callbacks?.onMessage
+});
 
-    if (!userListeners.has(userKey)) {
-        userListeners.set(userKey, new Set());
-    }
-    userListeners.get(userKey).add(listener);
-    ensureUserSubscription(client, userId);
-
-    return () => {
-        const listeners = userListeners.get(userKey);
-        if (!listeners) return;
-
-        listeners.delete(listener);
-        if (listeners.size > 0) {
-            return;
-        }
-
-        userListeners.delete(userKey);
-        subscriptions[userKey]?.unsubscribe?.();
-        delete subscriptions[userKey];
-    };
-};
+export const subscribeToEvents = (client, userId, callbacks) => subscribeToChannel('events', client, userId, {
+    onDashboardRefresh: callbacks?.onDashboardRefresh,
+    onEvent: callbacks?.onEvent
+});
 
 export const disconnectSocket = () => {
     if (stompClient && stompClient.active) {
@@ -130,5 +172,5 @@ export const disconnectSocket = () => {
     stompClient = null;
     currentToken = null;
     resetSubscriptions();
-    userListeners.clear();
+    clearListenerGroups();
 };

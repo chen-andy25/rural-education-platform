@@ -12,7 +12,6 @@ import {
     SolutionOutlined,
     BarChartOutlined,
     LineChartOutlined,
-    CodeOutlined,
     CommentOutlined
 } from '@ant-design/icons';
 
@@ -26,7 +25,6 @@ export const roleNavigationMap = {
         { key: 'psychological', label: '心理支持', path: '/student/psychological', icon: HeartOutlined },
         { key: 'ai', label: 'AI 推荐', path: '/student/ai-recommendation', icon: RobotOutlined },
         { key: 'ai-chat', label: 'AI 助手', path: '/student/ai-chat', icon: CommentOutlined },
-        { key: 'vibe-code', label: 'Vibe Coding', path: '/student/vibe-code', icon: CodeOutlined },
         { key: 'matches', label: '匹配管理', path: '/student/matches', icon: LinkOutlined }
     ],
     teacher: [

@@ -10,6 +10,7 @@ import {
 } from '@ant-design/icons';
 import {
     AppButton,
+    CardTitle,
     HeroSection,
     OrganicBadge,
     PageScaffold,
@@ -103,7 +104,7 @@ const HomePage = () => {
                                     <span className={[styles.featureIcon, styles[`featureIcon${feature.tone}`]].join(' ')}>
                                         <feature.Icon />
                                     </span>
-                                    <div className={styles.featureTitle}>{feature.title}</div>
+                                    <CardTitle size="md">{feature.title}</CardTitle>
                                     <Text className={styles.cardDesc}>{feature.desc}</Text>
                                 </SurfaceCard>
                             </Col>
@@ -123,9 +124,9 @@ const HomePage = () => {
                                     className={[styles.hoverCard, styles.roleCard].join(' ')}
                                 >
                                     <span className={styles.roleIcon}>{role.icon}</span>
-                                    <div className={styles.roleTitle} style={{ color: role.accent || role.primary }}>
+                                    <CardTitle size="lg" style={{ color: role.accent || role.primary }}>
                                         {role.name}
-                                    </div>
+                                    </CardTitle>
                                     <Text className={styles.cardDesc}>
                                         {roleDescriptions[key]}
                                     </Text>

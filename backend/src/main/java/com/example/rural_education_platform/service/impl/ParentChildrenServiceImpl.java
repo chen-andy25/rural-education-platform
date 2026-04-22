@@ -19,6 +19,7 @@ import com.example.rural_education_platform.mapper.ParentMapper;
 import com.example.rural_education_platform.mapper.StudentMapper;
 import com.example.rural_education_platform.mapper.TeacherStudentMatchMapper;
 import com.example.rural_education_platform.mapper.UserMapper;
+import com.example.rural_education_platform.service.DashboardRefreshService;
 import com.example.rural_education_platform.service.ParentChildrenService;
 import com.example.rural_education_platform.service.support.AbstractRoleAwareService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,6 +37,8 @@ import java.util.Map;
 public class ParentChildrenServiceImpl extends AbstractRoleAwareService<StudentMapper, Student>
         implements ParentChildrenService {
 
+    private static final List<String> CHILDREN_REFRESH_SCOPES = List.of("dashboard", "children", "matches", "ai");
+
     @Autowired
     private StudentMapper studentMapper;
 
@@ -47,6 +50,9 @@ public class ParentChildrenServiceImpl extends AbstractRoleAwareService<StudentM
 
     @Autowired
     private TeacherStudentMatchMapper teacherStudentMatchMapper;
+
+    @Autowired
+    private DashboardRefreshService dashboardRefreshService;
 
     @Override
     @Transactional(readOnly = true)
@@ -147,6 +153,7 @@ public class ParentChildrenServiceImpl extends AbstractRoleAwareService<StudentM
         BeanUtil.copyProperties(user, userDTO);
         studentDTO.setUser(userDTO);
 
+        dashboardRefreshService.refreshForStudentNetwork(student.getId(), CHILDREN_REFRESH_SCOPES);
         return Result.ok(studentDTO);
     }
 
@@ -190,6 +197,7 @@ public class ParentChildrenServiceImpl extends AbstractRoleAwareService<StudentM
             resultDTO.setUser(userDTO);
         }
 
+        dashboardRefreshService.refreshForStudentNetwork(student.getId(), CHILDREN_REFRESH_SCOPES);
         return Result.ok(resultDTO);
     }
 
@@ -220,6 +228,7 @@ public class ParentChildrenServiceImpl extends AbstractRoleAwareService<StudentM
         student.setGuardianId(null);
         student.setUpdatedAt(new Date());
         studentMapper.updateById(student);
+        dashboardRefreshService.refreshForStudentNetwork(student.getId(), CHILDREN_REFRESH_SCOPES);
         return Result.ok();
     }
 }

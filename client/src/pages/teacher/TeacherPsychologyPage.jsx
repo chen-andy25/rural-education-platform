@@ -3,6 +3,14 @@ import { useEffect, useMemo, useState } from 'react';
 import api from '../../api';
 import { DataTableShell, FormSection, PageScaffold, StatusTag } from '../../components/common';
 
+const MATCH_STATUS_LABELS = {
+    pending: '待学生确认',
+    pending_parent: '待家长确认',
+    matched: '已建立辅导'
+};
+
+const getStudentRow = (row) => row?.student || row || {};
+
 const TeacherPsychologyPage = () => {
     const [rows, setRows] = useState([]);
     const [students, setStudents] = useState([]);
@@ -17,8 +25,8 @@ const TeacherPsychologyPage = () => {
             const data = response?.data?.data || [];
             setRows(data.map((item) => ({
                 id: item.id,
-                studentName: item.studentName || item.student?.user?.name || '未知学生',
-                studentGrade: item.studentGrade || item.student?.grade || '',
+                studentName: item.studentName || item.student_name || item.student?.user?.name || '未知学生',
+                studentGrade: item.studentGrade || item.student_grade || item.student?.grade || '',
                 score: Number(item.score),
                 comments: item.comments || '',
                 recommendations: item.recommendations || '',
@@ -34,9 +42,10 @@ const TeacherPsychologyPage = () => {
             const response = await api.get('/teacher/students');
             const data = response?.data?.data || [];
             setStudents(data.map((s) => ({
-                id: s.id || s.user_id,
-                name: s.user?.name || s.name || s.username || '未知',
-                grade: s.grade || s.student?.grade || '未知年级'
+                id: s.student_id || getStudentRow(s).id || s.id || s.user_id,
+                name: getStudentRow(s).user?.name || s.name || s.username || '未知',
+                grade: getStudentRow(s).grade || s.grade || '未知年级',
+                matchStatus: s.match_status
             })));
         } catch {
             setStudents([]);
@@ -103,7 +112,10 @@ const TeacherPsychologyPage = () => {
                             style={{ width: 220 }}
                             showSearch
                             optionFilterProp="label"
-                            options={students.map((s) => ({ value: s.id, label: `${s.name} - ${s.grade}` }))}
+                            options={students.map((s) => ({
+                                value: s.id,
+                                label: `${s.name} - ${s.grade} · ${MATCH_STATUS_LABELS[s.matchStatus] || '有效关系'}`
+                            }))}
                         />
                     </Form.Item>
                     <Form.Item name="score" rules={[{ required: true, message: '请输入评分' }]}>

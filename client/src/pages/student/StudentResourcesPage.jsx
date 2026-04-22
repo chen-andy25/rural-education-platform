@@ -1,7 +1,8 @@
-import { Input, Segmented } from '../../components/common/primitives';
+import { Input, Segmented, message } from '../../components/common/primitives';
 import { DownloadOutlined, FileTextOutlined, PlayCircleOutlined } from '@ant-design/icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import api from '../../api';
+import { downloadFile } from '../../utils/download';
 import {
     AppButton,
     DataTableShell,
@@ -24,7 +25,8 @@ const StudentResourcesPage = () => {
             const data = response?.data?.data || [];
 
             const formatted = data.map((item) => ({
-                id: item.id || item.resource_id || item.resource?.id,
+                id: item.id || item.resource?.id || item.resource_id,
+                resourceId: item.resource?.id || item.resource_id || item.id,
                 title: item.resource_title || item.title || item.resource?.title || '未命名资源',
                 category: item.resource_category || item.category || item.resource?.category || '综合',
                 type: item.resource_type || item.type || item.resource?.type || '文档',
@@ -42,9 +44,13 @@ const StudentResourcesPage = () => {
         fetchResources();
     }, [fetchResources]);
 
-    const download = useCallback((record) => {
-        if (!record.id) return;
-        window.open(`/resources/${record.id}/download`, '_blank');
+    const download = useCallback(async (record) => {
+        if (!record.resourceId) return;
+        try {
+            await downloadFile(`/resources/${record.resourceId}/download`, record.title || 'learning-resource');
+        } catch (error) {
+            message.error(error?.response?.data?.message || '资源下载失败');
+        }
     }, []);
 
     const getTypeIcon = useCallback((type) => {
@@ -98,7 +104,7 @@ const StudentResourcesPage = () => {
             key: 'action',
             width: 100,
             render: (_, record) => (
-                <AppButton icon={<DownloadOutlined />} onClick={() => download(record)}>
+                <AppButton icon={<DownloadOutlined />} onClick={() => void download(record)}>
                     下载
                 </AppButton>
             )

@@ -1,7 +1,8 @@
-import { Col, Row, Typography } from '../../components/common/primitives';
+import { Col, Row, Space, Typography } from '../../components/common/primitives';
 import { Link } from 'react-router-dom';
 import {
     AppButton,
+    CardTitle,
     HeroSection,
     OrganicBadge,
     PageScaffold,
@@ -34,14 +35,14 @@ const AboutPage = () => {
                 title="一套面向乡村教育支持的协作平台"
                 description="乡村助学平台面向学生、教师、家长和管理员四类角色，聚焦师生匹配、教学资源共享、心理支持和家校协同沟通，目标是让偏远地区学生获得持续、可追踪的教育支持。"
                 actions={(
-                    <>
+                    <Space size={16} wrap>
                         <Link to="/login">
                             <AppButton>前往登录</AppButton>
                         </Link>
                         <Link to="/">
                             <AppButton variant="outline">返回首页</AppButton>
                         </Link>
-                    </>
+                    </Space>
                 )}
             />
 
@@ -50,7 +51,7 @@ const AboutPage = () => {
                     {values.map((item) => (
                         <Col xs={24} md={8} key={item.title}>
                             <SurfaceCard hoverable className={styles.valueCard}>
-                                <div className={styles.valueTitle}>{item.title}</div>
+                                <CardTitle size="lg">{item.title}</CardTitle>
                                 <Text className={styles.valueText}>{item.description}</Text>
                             </SurfaceCard>
                         </Col>
@@ -59,7 +60,7 @@ const AboutPage = () => {
             </PageScaffold>
 
             <SurfaceCard className={styles.contactCard}>
-                <div className={styles.contactTitle}>联系我们</div>
+                <CardTitle size="xl">联系我们</CardTitle>
                 <div className={styles.contactList}>
                     <div className={styles.contactItem}>
                         <span className={styles.contactLabel}>项目单位</span>

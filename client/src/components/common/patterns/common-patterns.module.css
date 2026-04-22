@@ -35,7 +35,7 @@
 .heroContent {
     position: relative;
     display: grid;
-    gap: 16px;
+    gap: var(--space-4);
     z-index: 1;
 }
 
@@ -68,7 +68,11 @@
 .heroActions {
     display: flex;
     flex-wrap: wrap;
-    gap: 12px;
+    gap: var(--space-4);
+}
+
+.heroActionsCentered {
+    justify-content: center;
 }
 
 .heroAside {
@@ -111,7 +115,7 @@
 .metricCardContent {
     position: relative;
     display: grid;
-    gap: 12px;
+    gap: var(--space-4);
     min-height: 136px;
 }
 
@@ -119,7 +123,7 @@
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 14px;
+    gap: var(--space-4);
 }
 
 .metricLabel {
@@ -149,12 +153,12 @@
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 14px;
+    gap: var(--space-4);
     flex-wrap: wrap;
 }
 
 .filterToolbarCompact {
-    gap: 10px;
+    gap: var(--space-3);
 }
 
 .filterPrimary {
@@ -168,7 +172,7 @@
 .filterActions {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
+    gap: var(--space-3);
     justify-content: flex-end;
 }
 
@@ -179,7 +183,7 @@
 
 .tableHeader {
     display: grid;
-    gap: 14px;
+    gap: var(--space-4);
 }
 
 .tableSummary {
@@ -200,7 +204,7 @@
 .formActions {
     display: flex;
     justify-content: flex-end;
-    gap: 12px;
+    gap: var(--space-3);
     flex-wrap: wrap;
 }
 
@@ -272,8 +276,8 @@
 }
 
 .chatComposer {
-    margin-top: 14px;
-    padding-top: 14px;
+    margin-top: var(--space-4);
+    padding-top: var(--space-4);
     border-top: 1px solid rgba(222, 216, 207, 0.72);
 }
 

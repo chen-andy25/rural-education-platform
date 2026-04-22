@@ -7,6 +7,7 @@ import java.util.Map;
 @Data
 public class TeacherDashboardStatsVO {
     private Integer totalStudents;
+    private Integer matchedStudents;
     private Integer pendingMatches;
     private Integer completedAssessments;
     private Integer resourcesCount;

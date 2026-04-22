@@ -21,6 +21,7 @@ pnpm-debug.log*
 *.local
 .env
 .env.*
+backend/src/main/resources/application-local.yml
 
 # ── IDE & Editor ──
 .idea/

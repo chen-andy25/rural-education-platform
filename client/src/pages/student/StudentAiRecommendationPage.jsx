@@ -1,63 +1,51 @@
-import { Col, Row } from '../../components/common/primitives';
+import { Col, Row, message } from '../../components/common/primitives';
 import { StarOutlined, CheckCircleOutlined, AimOutlined } from '@ant-design/icons';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import api from '../../api';
-import { AppButton, EmptyState, InfoNotice, PageScaffold, StatusTag, SurfaceCard } from '../../components/common';
+import { useDashboardRealtime } from '../../hooks';
+import { AppButton, CardTitle, EmptyState, InfoNotice, PageScaffold, StatusTag, SurfaceCard } from '../../components/common';
 import styles from './StudentAiRecommendationPage.module.css';
-
-const MOCK_RECOMMENDATIONS = [
-    { id: 101, teacherId: 1, name: '李老师', subject: '数学', experience: '6年', rating: 4.8, specialties: '初中数学、学习规划、应用题突破', matchReason: '你的数学基础需要加强，李老师擅长基础夯实与题型拆解' },
-    { id: 102, teacherId: 2, name: '周老师', subject: '英语', experience: '8年', rating: 4.7, specialties: '词汇训练、口语提升、听力强化', matchReason: '英语学习需求强烈，周老师有丰富的乡村英语教学经验' },
-    { id: 103, teacherId: 3, name: '陈老师', subject: '语文', experience: '5年', rating: 4.6, specialties: '阅读理解、写作指导、古诗文', matchReason: '语文提升空间大，陈老师的阅读方法训练体系非常适合' }
-];
 
 const StudentAiRecommendationPage = () => {
     const [rows, setRows] = useState([]);
     const [loading, setLoading] = useState(true);
     const [requestingId, setRequestingId] = useState(null);
-    const [isMockData, setIsMockData] = useState(false);
+    const [error, setError] = useState('');
+
+    const fetchRecommendations = useCallback(async () => {
+        setLoading(true);
+        try {
+            const response = await api.get('/student/matches/recommendations');
+            const data = response?.data?.data || [];
+            setRows(data.map((item) => ({
+                id: item.id,
+                teacherId: item.teacherId || item.teacher_id || item.recommended_teacher_id || item.teacher?.id,
+                name: item.teacherName || item.name || item.teacher?.user?.name || '未知教师',
+                subject: item.subject || item.teacher?.subject,
+                experience: item.experience || item.teacher?.experience,
+                rating: Number(item.rating || item.matchScore || item.match_score || item.teacher?.rating || 0),
+                specialties: item.specialties || item.teacher?.specialties || '',
+                matchReason: item.reason || item.matchReason || 'AI智能推荐',
+                matchStatus: item.match_status || item.matchStatus,
+                canCreateMatch: item.can_create_match ?? item.canCreateMatch
+            })));
+            setError('');
+        } catch (requestError) {
+            setRows([]);
+            setError(requestError?.response?.data?.message || 'AI 推荐加载失败');
+        } finally {
+            setLoading(false);
+        }
+    }, []);
 
     useEffect(() => {
-        let disposed = false;
-
-        const fetchRecommendations = async () => {
-            setLoading(true);
-            try {
-                const response = await api.get('/student/matches/recommendations');
-                const data = response?.data?.data || [];
-
-                if (!disposed && data.length > 0) {
-                    setRows(data.map((item) => ({
-                        id: item.id,
-                        teacherId: item.teacherId || item.teacher_id || item.teacher?.id,
-                        name: item.teacherName || item.name || item.teacher?.user?.name || '未知教师',
-                        subject: item.subject || item.teacher?.subject,
-                        experience: item.experience || item.teacher?.experience,
-                        rating: Number(item.rating || item.matchScore || item.match_score || item.teacher?.rating || 0),
-                        specialties: item.specialties || item.teacher?.specialties || '',
-                        matchReason: item.reason || item.matchReason || 'AI智能推荐'
-                    })));
-                    setIsMockData(false);
-                } else if (!disposed) {
-                    setRows(MOCK_RECOMMENDATIONS);
-                    setIsMockData(true);
-                }
-            } catch {
-                if (!disposed) {
-                    setRows(MOCK_RECOMMENDATIONS);
-                    setIsMockData(true);
-                }
-            } finally {
-                if (!disposed) setLoading(false);
-            }
-        };
-
         fetchRecommendations();
+    }, [fetchRecommendations]);
 
-        return () => {
-            disposed = true;
-        };
-    }, []);
+    useDashboardRealtime({
+        onRefresh: fetchRecommendations,
+        scopes: ['ai', 'matches']
+    });
 
     const handleRequest = async (teacherId) => {
         setRequestingId(teacherId);
@@ -66,7 +54,9 @@ const StudentAiRecommendationPage = () => {
                 teacher_id: teacherId,
                 request_message: '来自AI推荐页面的匹配请求'
             });
-            setRows((prev) => prev.filter((item) => item.teacherId !== teacherId));
+            await fetchRecommendations();
+        } catch (requestError) {
+            message.error(requestError?.response?.data?.message || '发起匹配失败');
         } finally {
             setRequestingId(null);
         }
@@ -74,9 +64,7 @@ const StudentAiRecommendationPage = () => {
 
     return (
         <PageScaffold title="AI 推荐教师" subtitle="基于你的学习情况，智能推荐更适合你的教师。" eyebrow={<StatusTag tone="info"><AimOutlined /> AI 推荐</StatusTag>}>
-            {isMockData ? (
-                <InfoNotice tone="success" title="当前显示系统推荐教师列表" description="AI 智能推荐服务暂未启用，因此先使用内置推荐样例保持页面体验一致。" />
-            ) : null}
+            {error ? <InfoNotice tone="warning" title="AI 推荐暂不可用" description={error} /> : null}
 
             {rows.length === 0 && !loading ? <EmptyState title="暂无可用推荐教师" description="稍后再来看看，或先手动浏览教师列表。" /> : null}
 
@@ -86,7 +74,7 @@ const StudentAiRecommendationPage = () => {
                         <SurfaceCard hoverable className={styles.card}>
                             <div className={styles.cardBody}>
                                 <div className={styles.cardHeader}>
-                                    <span className={styles.teacherName}>{item.name}</span>
+                                    <CardTitle as="span" size="sm">{item.name}</CardTitle>
                                     <StatusTag tone="info">{item.subject}</StatusTag>
                                 </div>
                                 <div className={styles.metaText}>教龄：{item.experience || '待补充'}</div>
@@ -97,13 +85,15 @@ const StudentAiRecommendationPage = () => {
                                 <SurfaceCard variant="muted" padded>
                                     <div className={styles.reasonText}>推荐理由：{item.matchReason}</div>
                                 </SurfaceCard>
+                                {item.matchStatus ? <StatusTag tone={item.matchStatus === 'matched' ? 'success' : 'info'}>{item.matchStatus}</StatusTag> : null}
                                 <AppButton
                                     icon={<CheckCircleOutlined />}
                                     block
+                                    disabled={!item.canCreateMatch}
                                     loading={requestingId === item.teacherId}
                                     onClick={() => handleRequest(item.teacherId)}
                                 >
-                                    立即匹配
+                                    {item.canCreateMatch ? '立即匹配' : '已存在有效匹配'}
                                 </AppButton>
                             </div>
                         </SurfaceCard>

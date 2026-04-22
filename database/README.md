@@ -15,6 +15,6 @@
 
 ## Initialization Order
 
-1. Run `schema.sql`.
-2. Run `seed.sql`.
+1. Run `reset-local.ps1`, or manually execute `schema.sql` and `seed.sql`.
+2. `reset-local.ps1` will also copy `seed-assets/` into the runtime upload directory so seeded downloads can work immediately.
 3. Start `backend/` and connect the frontend to the new routes directly.

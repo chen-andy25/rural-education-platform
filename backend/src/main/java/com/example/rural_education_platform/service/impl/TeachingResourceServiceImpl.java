@@ -16,6 +16,7 @@ import com.example.rural_education_platform.exception.AppException;
 import com.example.rural_education_platform.mapper.TeacherMapper;
 import com.example.rural_education_platform.mapper.TeachingResourceMapper;
 import com.example.rural_education_platform.mapper.UserMapper;
+import com.example.rural_education_platform.service.DashboardRefreshService;
 import com.example.rural_education_platform.service.FileStorageService;
 import com.example.rural_education_platform.service.TeachingResourceService;
 import com.example.rural_education_platform.service.support.AbstractRoleAwareService;
@@ -38,6 +39,8 @@ import java.util.Map;
 public class TeachingResourceServiceImpl extends AbstractRoleAwareService<TeachingResourceMapper, TeachingResource>
         implements TeachingResourceService {
 
+    private static final List<String> RESOURCE_REFRESH_SCOPES = List.of("dashboard", "resources");
+
     @Autowired
     private TeachingResourceMapper teachingResourceMapper;
 
@@ -52,6 +55,9 @@ public class TeachingResourceServiceImpl extends AbstractRoleAwareService<Teachi
 
     @Autowired
     private FileStorageService fileStorageService;
+
+    @Autowired
+    private DashboardRefreshService dashboardRefreshService;
 
     @Override
     @Transactional(readOnly = true)
@@ -107,6 +113,7 @@ public class TeachingResourceServiceImpl extends AbstractRoleAwareService<Teachi
         teachingResource.setCreatedAt(new Date());
         teachingResourceMapper.insert(teachingResource);
 
+        dashboardRefreshService.refreshForTeacher(resolvedTeacherId, RESOURCE_REFRESH_SCOPES);
         return Result.ok(toResourceDTO(teachingResourceMapper.selectById(teachingResource.getId())));
     }
 
@@ -117,6 +124,7 @@ public class TeachingResourceServiceImpl extends AbstractRoleAwareService<Teachi
         if (teachingResource == null) {
             throw AppException.notFound("资源不存在");
         }
+        Integer previousTeacherId = teachingResource.getTeacherId();
         if (resourceDTO == null) {
             throw AppException.badRequest("更新内容不能为空");
         }
@@ -139,6 +147,8 @@ public class TeachingResourceServiceImpl extends AbstractRoleAwareService<Teachi
         }
 
         teachingResourceMapper.updateById(teachingResource);
+        dashboardRefreshService.refreshForTeacher(previousTeacherId, RESOURCE_REFRESH_SCOPES);
+        dashboardRefreshService.refreshForTeacher(teachingResource.getTeacherId(), RESOURCE_REFRESH_SCOPES);
         return Result.ok(toResourceDTO(teachingResourceMapper.selectById(id)));
     }
 
@@ -162,6 +172,7 @@ public class TeachingResourceServiceImpl extends AbstractRoleAwareService<Teachi
 
         teachingResourceMapper.deleteById(id);
         fileStorageService.deleteIfExists(teachingResource.getFilePath());
+        dashboardRefreshService.refreshForTeacher(teachingResource.getTeacherId(), RESOURCE_REFRESH_SCOPES);
         return Result.ok();
     }
 

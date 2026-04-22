@@ -1,6 +1,8 @@
 import axios from 'axios';
 import { useUserStore } from '../store/userStore';
 
+const apiBaseURL = import.meta.env.VITE_API_BASE_URL ?? '/api';
+
 const PUBLIC_AUTH_PATHS = new Set([
     '/auth/login',
     '/auth/register',
@@ -23,7 +25,13 @@ const normalizeRequestPath = (url = '') => {
 const shouldAttachAccessToken = (url) => !PUBLIC_AUTH_PATHS.has(normalizeRequestPath(url));
 
 const api = axios.create({
-    baseURL: import.meta.env.VITE_API_BASE_URL ?? '',
+    baseURL: apiBaseURL,
+    withCredentials: true,
+    timeout: 30000
+});
+
+export const authApi = axios.create({
+    baseURL: '',
     withCredentials: true,
     timeout: 30000
 });
@@ -40,13 +48,13 @@ api.interceptors.request.use((config) => {
 
 let refreshPromise = null;
 
-const refreshAccessToken = () => {
+export const refreshAccessToken = () => {
     if (refreshPromise) {
         return refreshPromise;
     }
 
-    refreshPromise = axios
-        .post('/auth/refresh', null, { withCredentials: true })
+    refreshPromise = authApi
+        .post('/auth/refresh')
         .then((response) => {
             const refreshed = response?.data?.data;
             if (!refreshed?.access_token) {

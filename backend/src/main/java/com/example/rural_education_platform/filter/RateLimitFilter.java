@@ -87,7 +87,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
         if ("POST".equalsIgnoreCase(request.getMethod()) && isChatSendEndpoint(requestUri)) {
             return checkLimit(response, "chat-send", userOrRemoteKey(request), chatSendRule);
         }
-        if (requestUri.startsWith("/admin/ai/")) {
+        if (requestUri.startsWith("/admin/ai/") || "/ai/chat".equals(requestUri)) {
             return checkLimit(response, "ai", userOrRemoteKey(request), aiRule);
         }
         return true;

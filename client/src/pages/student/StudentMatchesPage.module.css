@@ -14,12 +14,6 @@
     align-items: flex-start;
 }
 
-.name {
-    font-size: 18px;
-    font-weight: 700;
-    color: var(--color-foreground);
-}
-
 .subject,
 .message,
 .time {
@@ -40,6 +34,6 @@
 
 .actions {
     display: flex;
-    gap: 8px;
+    gap: var(--space-3);
     flex-wrap: wrap;
 }

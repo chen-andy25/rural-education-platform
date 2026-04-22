@@ -1,6 +1,6 @@
 .cardBody {
     display: grid;
-    gap: 10px;
+    gap: var(--space-3);
 }
 
 .cardHeader {
@@ -10,13 +10,12 @@
     align-items: center;
 }
 
-.studentName {
-    font-size: 18px;
-    font-weight: 700;
-    color: var(--color-foreground);
-}
-
 .reason {
     color: var(--text-muted);
     line-height: 1.7;
+}
+
+.statusRow,
+.actionButton {
+    margin-top: var(--space-3);
 }

@@ -6,6 +6,7 @@ import { moderateText, checkHasBadWords, getModerationWarning } from '../utils/c
 import { useUserStore } from '../store/userStore';
 
 const DEFAULT_USER_INFO = { name: '未知用户', role: '', username: '' };
+const OPTIMISTIC_MESSAGE_WINDOW_MS = 10000;
 
 const parsePositiveInteger = (value) => {
     const parsedValue = Number(value);
@@ -82,6 +83,39 @@ const dedupeMessages = (messages) => {
         seenIds.add(key);
         return true;
     });
+};
+
+const toTimestamp = (value) => {
+    const timestamp = new Date(value).getTime();
+    return Number.isNaN(timestamp) ? 0 : timestamp;
+};
+
+const findOptimisticMessageIndex = (messages, incomingMessage, currentUserId) => messages.findIndex((item) =>
+    String(item.id).startsWith('temp-')
+        && item.status === 'sending'
+        && Number(incomingMessage.sender_id) === Number(currentUserId)
+        && Number(item.sender_id) === Number(incomingMessage.sender_id)
+        && Number(item.receiver_id) === Number(incomingMessage.receiver_id)
+        && item.message === incomingMessage.message
+        && Math.abs(toTimestamp(item.created_at) - toTimestamp(incomingMessage.created_at)) <= OPTIMISTIC_MESSAGE_WINDOW_MS
+);
+
+const mergeIncomingMessage = (messages, incomingMessage, currentUserId) => {
+    const sameIdIndex = messages.findIndex((item) => String(item.id) === String(incomingMessage.id));
+    if (sameIdIndex >= 0) {
+        const nextMessages = [...messages];
+        nextMessages[sameIdIndex] = incomingMessage;
+        return dedupeMessages(nextMessages);
+    }
+
+    const optimisticIndex = findOptimisticMessageIndex(messages, incomingMessage, currentUserId);
+    if (optimisticIndex >= 0) {
+        const nextMessages = [...messages];
+        nextMessages[optimisticIndex] = incomingMessage;
+        return dedupeMessages(nextMessages);
+    }
+
+    return dedupeMessages([...messages, incomingMessage]);
 };
 
 const useChatWorkspace = ({
@@ -173,16 +207,10 @@ const useChatWorkspace = ({
 
     const appendMessage = useCallback((incomingMessage) => {
         const normalized = normalizeMessage(incomingMessage);
-        setMessages((prev) => {
-            const hasSameId = prev.some((item) => String(item.id) === String(normalized.id));
-            if (hasSameId) {
-                return prev;
-            }
-            return dedupeMessages([...prev, normalized]);
-        });
+        setMessages((prev) => mergeIncomingMessage(prev, normalized, currentUserId));
         scrollToBottom();
         return normalized;
-    }, [scrollToBottom]);
+    }, [currentUserId, scrollToBottom]);
 
     const handleSend = useCallback(async () => {
         if (readOnly) return;
@@ -231,7 +259,11 @@ const useChatWorkspace = ({
                 message: nextText
             });
             const persisted = normalizeMessage(response?.data?.data || optimisticMessage);
-            setMessages((prev) => prev.map((item) => (String(item.id) === optimisticId ? persisted : item)));
+            setMessages((prev) => mergeIncomingMessage(
+                prev.filter((item) => String(item.id) !== optimisticId),
+                persisted,
+                currentUserId
+            ));
             setConversations((prev) => {
                 const baseConversation = activeConversation || manualTarget || {
                     user_id: numericUserId,

@@ -13,6 +13,13 @@ import {
 const { TextArea } = Input;
 
 const SUBJECTS = ['语文', '数学', '英语', '物理', '化学', '生物', '历史', '地理', '政治'];
+const MATCH_STATUS_LABELS = {
+    pending: '待学生确认',
+    pending_parent: '待家长确认',
+    matched: '已建立辅导'
+};
+
+const getStudentRow = (row) => row?.student || row || {};
 
 const getProgressTone = (progress) => {
     if (progress >= 80) return 'success';
@@ -103,7 +110,7 @@ const TeacherLearningProgressPage = () => {
     const studentOptions = useMemo(() =>
         students.map((s) => ({
             value: s.student_id || s.id,
-            label: `${s.student_name || s.user?.name || s.name || '未命名学生'} (${s.grade || '未知年级'})`
+            label: `${s.student_name || getStudentRow(s).user?.name || s.name || '未命名学生'} (${getStudentRow(s).grade || s.grade || '未知年级'}) · ${MATCH_STATUS_LABELS[s.match_status] || '有效关系'}`
         })),
         [students]
     );

@@ -1,29 +1,27 @@
-import { useEffect, useMemo, useState } from 'react';
-import api from '../../api';
+import { useCallback, useMemo } from 'react';
+import { useDashboardRealtime, useFetch } from '../../hooks';
 import { DataTableShell, MetricGrid, PageScaffold, StatusTag } from '../../components/common';
 
 const AdminDashboardPage = () => {
-    const [dashboard, setDashboard] = useState(null);
-    const [users, setUsers] = useState([]);
+    const { data: dashboard, refresh: refreshDashboard } = useFetch('/admin/dashboard', {
+        initialData: null
+    });
+    const { data: users, refresh: refreshUsers } = useFetch('/admin/users', {
+        initialData: [],
+        transform: (data) => {
+            const rows = data?.list || data || [];
+            return rows.slice(0, 8);
+        }
+    });
 
-    useEffect(() => {
-        let disposed = false;
+    const refreshAll = useCallback(
+        () => Promise.all([refreshDashboard(), refreshUsers()]),
+        [refreshDashboard, refreshUsers]
+    );
 
-        Promise.all([api.get('/admin/dashboard'), api.get('/admin/users')])
-            .then(([dashboardResp, usersResp]) => {
-                if (disposed) return;
-                setDashboard(dashboardResp?.data?.data || null);
-                const userRows = usersResp?.data?.data?.list || usersResp?.data?.data || [];
-                setUsers(userRows.slice(0, 8));
-            })
-            .catch(() => {
-                if (disposed) return;
-            });
-
-        return () => {
-            disposed = true;
-        };
-    }, []);
+    useDashboardRealtime({
+        onRefresh: refreshAll
+    });
 
     const columns = useMemo(() => ([
         { title: '用户名', dataIndex: 'username', key: 'username' },

@@ -17,6 +17,10 @@ public class MatchDTO {
     private Boolean teacherConfirm;
     private Date createdAt;
     private Date updatedAt;
+    private Boolean canTeacherConfirm;
+    private Boolean canStudentConfirm;
+    private Boolean canParentConfirm;
+    private Boolean canMessage;
     private TeacherDTO teacher;
     private StudentDTO student;
 }

@@ -2,6 +2,7 @@ package com.example.rural_education_platform.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.example.rural_education_platform.constant.MatchStatusConstants;
 import com.example.rural_education_platform.dto.ResourceDTO;
 import com.example.rural_education_platform.dto.ResourceShareDTO;
 import com.example.rural_education_platform.dto.Result;
@@ -20,6 +21,7 @@ import com.example.rural_education_platform.mapper.TeacherMapper;
 import com.example.rural_education_platform.mapper.TeacherStudentMatchMapper;
 import com.example.rural_education_platform.mapper.TeachingResourceMapper;
 import com.example.rural_education_platform.mapper.UserMapper;
+import com.example.rural_education_platform.service.DashboardRefreshService;
 import com.example.rural_education_platform.service.ResourceShareService;
 import com.example.rural_education_platform.service.support.AbstractRoleAwareService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,6 +37,8 @@ import java.util.Set;
 @Service
 public class ResourceShareServiceImpl extends AbstractRoleAwareService<ResourceShareMapper, ResourceShare>
         implements ResourceShareService {
+
+    private static final List<String> RESOURCE_REFRESH_SCOPES = List.of("dashboard", "resources");
 
     @Autowired
     private ResourceShareMapper resourceShareMapper;
@@ -53,6 +57,9 @@ public class ResourceShareServiceImpl extends AbstractRoleAwareService<ResourceS
 
     @Autowired
     private UserMapper userMapper;
+
+    @Autowired
+    private DashboardRefreshService dashboardRefreshService;
 
     @Override
     @Transactional(readOnly = true)
@@ -79,15 +86,17 @@ public class ResourceShareServiceImpl extends AbstractRoleAwareService<ResourceS
 
         Teacher teacher = requireTeacher();
         TeachingResource resource = requireOwnedResource(resourceId, teacher.getId());
-        Set<Integer> allowedStudentIds = matchedStudentIds(teacher.getId());
+        Set<Integer> allowedStudentIds = activeStudentIds(teacher.getId());
 
         List<ResourceShareDTO> results = new ArrayList<>();
-        for (Integer studentId : new LinkedHashSet<>(studentIds)) {
+        LinkedHashSet<Integer> targetStudentIds = new LinkedHashSet<>(studentIds);
+        for (Integer studentId : targetStudentIds) {
             if (studentId == null || !allowedStudentIds.contains(studentId)) {
-                throw AppException.forbidden("存在未与当前教师匹配的学生，无法分享");
+                throw AppException.forbidden("存在未与当前教师建立有效关系的学生，无法分享");
             }
             results.add(toDTO(upsertShare(resource, studentId)));
         }
+        dashboardRefreshService.refreshForTeacherAndStudents(teacher.getId(), targetStudentIds, RESOURCE_REFRESH_SCOPES);
         return Result.ok(results);
     }
 
@@ -96,15 +105,16 @@ public class ResourceShareServiceImpl extends AbstractRoleAwareService<ResourceS
     public Result shareResourceToMatchedStudents(Integer resourceId) {
         Teacher teacher = requireTeacher();
         TeachingResource resource = requireOwnedResource(resourceId, teacher.getId());
-        Set<Integer> matchedStudentIds = matchedStudentIds(teacher.getId());
-        if (matchedStudentIds.isEmpty()) {
-            return Result.ok(new ArrayList<>(), "暂无已匹配学生");
+        Set<Integer> activeStudentIds = activeStudentIds(teacher.getId());
+        if (activeStudentIds.isEmpty()) {
+            return Result.ok(new ArrayList<>(), "暂无有效关系学生");
         }
 
         List<ResourceShareDTO> results = new ArrayList<>();
-        for (Integer studentId : matchedStudentIds) {
+        for (Integer studentId : activeStudentIds) {
             results.add(toDTO(upsertShare(resource, studentId)));
         }
+        dashboardRefreshService.refreshForTeacherAndStudents(teacher.getId(), activeStudentIds, RESOURCE_REFRESH_SCOPES);
         return Result.ok(results);
     }
 
@@ -132,12 +142,12 @@ public class ResourceShareServiceImpl extends AbstractRoleAwareService<ResourceS
         return resourceShareMapper.selectById(share.getId());
     }
 
-    private Set<Integer> matchedStudentIds(Integer teacherId) {
+    private Set<Integer> activeStudentIds(Integer teacherId) {
         Set<Integer> studentIds = new LinkedHashSet<>();
         List<TeacherStudentMatch> matches = teacherStudentMatchMapper.selectList(
                 new LambdaQueryWrapper<TeacherStudentMatch>()
                         .eq(TeacherStudentMatch::getTeacherId, teacherId)
-                        .eq(TeacherStudentMatch::getStatus, "matched"));
+                        .in(TeacherStudentMatch::getStatus, MatchStatusConstants.ACTIVE_STATUSES));
         for (TeacherStudentMatch match : matches) {
             studentIds.add(match.getStudentId());
         }

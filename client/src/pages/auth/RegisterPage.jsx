@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Form, Input, Radio, Space, message } from '../../components/common/primitives';
 import { LockOutlined, MailOutlined, PhoneOutlined, UserOutlined } from '@ant-design/icons';
 import { Link, useNavigate } from 'react-router-dom';
-import api from '../../api';
+import { authApi } from '../../api';
 import { AUTH_ROLE_OPTIONS } from '../../config/roleUi';
 import { AppButton, AuthPanel, OrganicBadge, SectionDivider } from '../../components/common';
 import styles from './AuthForm.module.css';
@@ -24,7 +24,7 @@ const RegisterPage = () => {
 
         setLoading(true);
         try {
-            const response = await api.post('/auth/register', {
+            const response = await authApi.post('/auth/register', {
                 username: values.username,
                 password: values.password,
                 role: values.role,
@@ -92,7 +92,6 @@ const RegisterPage = () => {
                 </>
             )}
         >
-            <div className={styles.helperText}>填写基础信息完成注册</div>
             <Form layout="vertical" onFinish={handleSubmit} size="large">
                 <Form.Item name="name" rules={[{ required: true, message: '请输入姓名' }]}>
                     <Input prefix={<UserOutlined />} placeholder="姓名" disabled={loading} />

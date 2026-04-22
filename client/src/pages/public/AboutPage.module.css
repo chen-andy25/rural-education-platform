@@ -7,20 +7,7 @@
     height: 100%;
     display: grid;
     align-content: flex-start;
-    gap: 10px;
-}
-
-.valueTitle,
-.contactTitle {
-    font-family: var(--font-heading);
-    font-weight: 700;
-    color: var(--color-foreground);
-    letter-spacing: -0.02em;
-    line-height: 1.2;
-}
-
-.valueTitle {
-    font-size: 1.35rem;
+    gap: var(--space-3);
 }
 
 .valueText {
@@ -30,11 +17,7 @@
 
 .contactCard {
     display: grid;
-    gap: 18px;
-}
-
-.contactTitle {
-    font-size: 1.6rem;
+    gap: var(--space-4);
 }
 
 .contactList {

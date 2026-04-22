@@ -16,14 +16,6 @@
     text-align: center;
 }
 
-.title {
-    font-family: var(--font-heading);
-    font-size: 1.8rem;
-    font-weight: 700;
-    line-height: 1.2;
-    color: var(--color-foreground);
-}
-
 .subtitle {
     max-width: 42ch;
     color: var(--text-muted);

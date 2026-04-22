@@ -14,6 +14,7 @@ public class StudentViewAssembler {
         if (studentDTO == null) {
             return row;
         }
+        row.setStudent(studentDTO);
         UserDTO user = studentDTO.getUser();
         row.setId(studentDTO.getId());
         row.setUsername(user == null ? null : user.getUsername());
@@ -26,11 +27,12 @@ public class StudentViewAssembler {
         return row;
     }
 
-    public TeacherStudentRowVO toTeacherStudentRow(StudentDTO studentDTO) {
+    public TeacherStudentRowVO toTeacherStudentRow(StudentDTO studentDTO, String matchStatus) {
         TeacherStudentRowVO row = new TeacherStudentRowVO();
         if (studentDTO == null) {
             return row;
         }
+        row.setStudent(studentDTO);
         UserDTO user = studentDTO.getUser();
         row.setId(studentDTO.getId());
         row.setUsername(user == null ? null : user.getUsername());
@@ -38,6 +40,7 @@ public class StudentViewAssembler {
         row.setGrade(studentDTO.getGrade());
         row.setSchool(studentDTO.getSchool());
         row.setPsychologicalStatus(studentDTO.getPsychologicalStatus());
+        row.setMatchStatus(matchStatus);
         return row;
     }
 }

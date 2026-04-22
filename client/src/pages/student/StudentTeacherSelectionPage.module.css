@@ -17,9 +17,3 @@
     gap: 12px;
     align-items: center;
 }
-
-.name {
-    font-size: 18px;
-    font-weight: 700;
-    color: var(--color-foreground);
-}

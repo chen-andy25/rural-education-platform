@@ -21,6 +21,7 @@ import com.example.rural_education_platform.mapper.TeacherMapper;
 import com.example.rural_education_platform.mapper.TeacherStudentMatchMapper;
 import com.example.rural_education_platform.mapper.UserMapper;
 import com.example.rural_education_platform.service.ContentModerationService;
+import com.example.rural_education_platform.service.DashboardRefreshService;
 import com.example.rural_education_platform.service.MessageService;
 import com.example.rural_education_platform.service.support.AbstractRoleAwareService;
 import com.example.rural_education_platform.websocket.WebSocketEventService;
@@ -45,6 +46,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class MessageServiceImpl extends AbstractRoleAwareService<MessageMapper, Message> implements MessageService {
 
+    private static final List<String> MESSAGE_REFRESH_SCOPES = List.of("dashboard");
+
     private static final Map<String, Set<String>> ALLOWED_TARGET_ROLES = Map.of(
             "student", Set.of("teacher", "parent"),
             "teacher", Set.of("student", "parent"),
@@ -58,6 +61,7 @@ public class MessageServiceImpl extends AbstractRoleAwareService<MessageMapper, 
     private final TeacherStudentMatchMapper teacherStudentMatchMapper;
     private final WebSocketEventService webSocketEventService;
     private final ContentModerationService contentModerationService;
+    private final DashboardRefreshService dashboardRefreshService;
 
     @Override
     @Transactional(readOnly = true)
@@ -217,6 +221,7 @@ public class MessageServiceImpl extends AbstractRoleAwareService<MessageMapper, 
         List<Integer> recipients = List.of(currentUser.getUserId(), targetUser.getId());
         webSocketEventService.emitChatMessage(recipients, toRealtimePayload(payload));
         webSocketEventService.emitChatRefresh(recipients);
+        dashboardRefreshService.refreshForUsers(recipients, MESSAGE_REFRESH_SCOPES);
         return Result.ok(payload, "Message sent");
     }
 

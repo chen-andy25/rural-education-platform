@@ -3,6 +3,7 @@ package com.example.rural_education_platform.service.impl;
 import cn.hutool.core.bean.BeanUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.example.rural_education_platform.constant.MatchStatusConstants;
 import com.example.rural_education_platform.dto.CreateMatchDTO;
 import com.example.rural_education_platform.dto.MatchDTO;
 import com.example.rural_education_platform.dto.Result;
@@ -24,6 +25,8 @@ import com.example.rural_education_platform.mapper.StudentMapper;
 import com.example.rural_education_platform.mapper.TeacherMapper;
 import com.example.rural_education_platform.mapper.TeacherStudentMatchMapper;
 import com.example.rural_education_platform.mapper.UserMapper;
+import com.example.rural_education_platform.service.AIRecommendationService;
+import com.example.rural_education_platform.service.DashboardRefreshService;
 import com.example.rural_education_platform.service.TeacherStudentMatchService;
 import com.example.rural_education_platform.service.support.AbstractRoleAwareService;
 import lombok.RequiredArgsConstructor;
@@ -33,6 +36,7 @@ import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -47,7 +51,7 @@ import java.util.stream.Collectors;
 public class TeacherStudentMatchServiceImpl extends AbstractRoleAwareService<TeacherStudentMatchMapper, TeacherStudentMatch>
         implements TeacherStudentMatchService {
 
-    private static final List<String> ACTIVE_STATUSES = List.of("pending", "pending_parent", "matched");
+    private static final List<String> MATCH_REFRESH_SCOPES = List.of("dashboard", "matches", "ai");
 
     private final TeacherStudentMatchMapper teacherStudentMatchMapper;
     private final TeacherMapper teacherMapper;
@@ -55,6 +59,8 @@ public class TeacherStudentMatchServiceImpl extends AbstractRoleAwareService<Tea
     private final UserMapper userMapper;
     private final AIRecommendationMapper aiRecommendationMapper;
     private final ParentMapper parentMapper;
+    private final DashboardRefreshService dashboardRefreshService;
+    private final AIRecommendationService aiRecommendationService;
 
     @Override
     @Transactional(readOnly = true)
@@ -62,19 +68,11 @@ public class TeacherStudentMatchServiceImpl extends AbstractRoleAwareService<Tea
         return switch (currentRole()) {
             case "student" -> {
                 Student student = requireStudent();
-                List<AIRecommendation> recommendations = aiRecommendationMapper.selectList(
-                        new LambdaQueryWrapper<AIRecommendation>()
-                                .eq(AIRecommendation::getStudentId, student.getId())
-                                .orderByDesc(AIRecommendation::getCreatedAt));
-                yield Result.ok(toAIRecommendationVOs(recommendations));
+                yield Result.ok(enrichAIRecommendations(aiRecommendationService.getRecommendationsForStudent(student)));
             }
             case "teacher" -> {
                 Teacher teacher = requireTeacher();
-                List<AIRecommendation> recommendations = aiRecommendationMapper.selectList(
-                        new LambdaQueryWrapper<AIRecommendation>()
-                                .eq(AIRecommendation::getRecommendedTeacherId, teacher.getId())
-                                .orderByDesc(AIRecommendation::getCreatedAt));
-                yield Result.ok(toAIRecommendationVOs(recommendations));
+                yield Result.ok(enrichAIRecommendations(aiRecommendationService.getRecommendationsForTeacher(teacher)));
             }
             default -> throw AppException.forbidden("当前角色不支持 AI 推荐");
         };
@@ -89,7 +87,7 @@ public class TeacherStudentMatchServiceImpl extends AbstractRoleAwareService<Tea
                 Set<Integer> activeTeacherIds = teacherStudentMatchMapper.selectList(
                         new LambdaQueryWrapper<TeacherStudentMatch>()
                                 .eq(TeacherStudentMatch::getStudentId, student.getId())
-                                .in(TeacherStudentMatch::getStatus, ACTIVE_STATUSES))
+                                .in(TeacherStudentMatch::getStatus, MatchStatusConstants.ACTIVE_STATUSES))
                         .stream()
                         .map(TeacherStudentMatch::getTeacherId)
                         .collect(Collectors.toSet());
@@ -115,7 +113,7 @@ public class TeacherStudentMatchServiceImpl extends AbstractRoleAwareService<Tea
                 Set<Integer> activeStudentIds = teacherStudentMatchMapper.selectList(
                         new LambdaQueryWrapper<TeacherStudentMatch>()
                                 .eq(TeacherStudentMatch::getTeacherId, teacher.getId())
-                                .in(TeacherStudentMatch::getStatus, ACTIVE_STATUSES))
+                                .in(TeacherStudentMatch::getStatus, MatchStatusConstants.ACTIVE_STATUSES))
                         .stream()
                         .map(TeacherStudentMatch::getStudentId)
                         .collect(Collectors.toSet());
@@ -195,7 +193,7 @@ public class TeacherStudentMatchServiceImpl extends AbstractRoleAwareService<Tea
                 match.setTeacherId(teacher.getId());
                 match.setStudentId(student.getId());
                 match.setRequesterType("student");
-                match.setStatus("pending");
+                match.setStatus(MatchStatusConstants.PENDING);
                 match.setTeacherConfirm(false);
                 match.setStudentConfirm(true);
                 match.setParentConfirm(!requiresParentApproval(student));
@@ -215,7 +213,7 @@ public class TeacherStudentMatchServiceImpl extends AbstractRoleAwareService<Tea
                 match.setTeacherId(teacher.getId());
                 match.setStudentId(student.getId());
                 match.setRequesterType("teacher");
-                match.setStatus("pending");
+                match.setStatus(MatchStatusConstants.PENDING);
                 match.setTeacherConfirm(true);
                 match.setStudentConfirm(false);
                 match.setParentConfirm(!requiresParentApproval(student));
@@ -224,6 +222,7 @@ public class TeacherStudentMatchServiceImpl extends AbstractRoleAwareService<Tea
         }
 
         teacherStudentMatchMapper.insert(match);
+        dashboardRefreshService.refreshForTeacherStudent(match.getTeacherId(), match.getStudentId(), MATCH_REFRESH_SCOPES);
         return Result.ok(toMatchDTOs(List.of(teacherStudentMatchMapper.selectById(match.getId()))).get(0));
     }
 
@@ -269,6 +268,7 @@ public class TeacherStudentMatchServiceImpl extends AbstractRoleAwareService<Tea
 
         match.setUpdatedAt(new Date());
         teacherStudentMatchMapper.updateById(match);
+        dashboardRefreshService.refreshForTeacherStudent(match.getTeacherId(), match.getStudentId(), MATCH_REFRESH_SCOPES);
         return Result.ok(toMatchDTOs(List.of(teacherStudentMatchMapper.selectById(id))).get(0));
     }
 
@@ -295,6 +295,7 @@ public class TeacherStudentMatchServiceImpl extends AbstractRoleAwareService<Tea
 
         match.setUpdatedAt(new Date());
         teacherStudentMatchMapper.updateById(match);
+        dashboardRefreshService.refreshForTeacherStudent(match.getTeacherId(), match.getStudentId(), MATCH_REFRESH_SCOPES);
         return Result.ok(toMatchDTOs(List.of(teacherStudentMatchMapper.selectById(id))).get(0));
     }
 
@@ -303,7 +304,7 @@ public class TeacherStudentMatchServiceImpl extends AbstractRoleAwareService<Tea
                 new LambdaQueryWrapper<TeacherStudentMatch>()
                         .eq(TeacherStudentMatch::getTeacherId, teacherId)
                         .eq(TeacherStudentMatch::getStudentId, studentId)
-                        .in(TeacherStudentMatch::getStatus, ACTIVE_STATUSES));
+                        .in(TeacherStudentMatch::getStatus, MatchStatusConstants.ACTIVE_STATUSES));
         return existing != null && existing > 0;
     }
 
@@ -318,20 +319,20 @@ public class TeacherStudentMatchServiceImpl extends AbstractRoleAwareService<Tea
         boolean parentConfirmed = !requiresParent || Boolean.TRUE.equals(match.getParentConfirm());
 
         if (teacherConfirmed && studentConfirmed && parentConfirmed) {
-            match.setStatus("matched");
+            match.setStatus(MatchStatusConstants.MATCHED);
             return;
         }
 
         if (teacherConfirmed && studentConfirmed) {
-            match.setStatus("pending_parent");
+            match.setStatus(MatchStatusConstants.PENDING_PARENT);
             return;
         }
 
-        match.setStatus("pending");
+        match.setStatus(MatchStatusConstants.PENDING);
     }
 
     private void markRejected(TeacherStudentMatch match, String actorRole) {
-        match.setStatus("rejected");
+        match.setStatus(MatchStatusConstants.REJECTED);
         if ("teacher".equals(actorRole)) {
             match.setTeacherConfirm(false);
         } else if ("student".equals(actorRole)) {
@@ -375,6 +376,45 @@ public class TeacherStudentMatchServiceImpl extends AbstractRoleAwareService<Tea
         return results;
     }
 
+    private List<AIRecommendationVO> enrichAIRecommendations(List<AIRecommendationVO> recommendations) {
+        if (recommendations == null || recommendations.isEmpty()) {
+            return List.of();
+        }
+
+        Set<Integer> teacherIds = recommendations.stream()
+                .map(AIRecommendationVO::getRecommendedTeacherId)
+                .filter(java.util.Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        Set<Integer> studentIds = recommendations.stream()
+                .map(AIRecommendationVO::getStudentId)
+                .filter(java.util.Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+
+        Map<String, TeacherStudentMatch> latestMatchByPair = new HashMap<>();
+        if (!teacherIds.isEmpty() && !studentIds.isEmpty()) {
+            List<TeacherStudentMatch> matches = teacherStudentMatchMapper.selectList(
+                    new LambdaQueryWrapper<TeacherStudentMatch>()
+                            .in(TeacherStudentMatch::getTeacherId, teacherIds)
+                            .in(TeacherStudentMatch::getStudentId, studentIds)
+                            .orderByDesc(TeacherStudentMatch::getUpdatedAt)
+                            .orderByDesc(TeacherStudentMatch::getCreatedAt)
+                            .orderByDesc(TeacherStudentMatch::getId));
+            for (TeacherStudentMatch match : matches) {
+                latestMatchByPair.putIfAbsent(pairKey(match.getTeacherId(), match.getStudentId()), match);
+            }
+        }
+
+        for (AIRecommendationVO recommendation : recommendations) {
+            TeacherStudentMatch match = latestMatchByPair.get(pairKey(
+                    recommendation.getRecommendedTeacherId(),
+                    recommendation.getStudentId()));
+            recommendation.setMatchId(match == null ? null : match.getId());
+            recommendation.setMatchStatus(match == null ? null : match.getStatus());
+            recommendation.setCanCreateMatch(match == null || !MatchStatusConstants.ACTIVE_STATUSES.contains(match.getStatus()));
+        }
+        return recommendations;
+    }
+
     private List<MatchDTO> toMatchDTOs(List<TeacherStudentMatch> matches) {
         if (matches.isEmpty()) {
             return List.of();
@@ -396,9 +436,47 @@ public class TeacherStudentMatchServiceImpl extends AbstractRoleAwareService<Tea
             BeanUtil.copyProperties(match, dto);
             dto.setTeacher(teacherDTOById.get(match.getTeacherId()));
             dto.setStudent(studentDTOById.get(match.getStudentId()));
+            dto.setCanTeacherConfirm(canTeacherConfirm(match));
+            dto.setCanStudentConfirm(canStudentConfirm(match));
+            dto.setCanParentConfirm(canParentConfirm(match));
+            dto.setCanMessage(MatchStatusConstants.MATCHED.equals(match.getStatus()));
             result.add(dto);
         }
         return result;
+    }
+
+    private boolean canTeacherConfirm(TeacherStudentMatch match) {
+        if (!"teacher".equals(currentRole())) {
+            return false;
+        }
+        Teacher teacher = requireTeacher();
+        return teacher.getId().equals(match.getTeacherId())
+                && !MatchStatusConstants.MATCHED.equals(match.getStatus())
+                && !MatchStatusConstants.REJECTED.equals(match.getStatus())
+                && !Boolean.TRUE.equals(match.getTeacherConfirm());
+    }
+
+    private boolean canStudentConfirm(TeacherStudentMatch match) {
+        if (!"student".equals(currentRole())) {
+            return false;
+        }
+        Student student = requireStudent();
+        return student.getId().equals(match.getStudentId())
+                && !MatchStatusConstants.MATCHED.equals(match.getStatus())
+                && !MatchStatusConstants.REJECTED.equals(match.getStatus())
+                && !Boolean.TRUE.equals(match.getStudentConfirm());
+    }
+
+    private boolean canParentConfirm(TeacherStudentMatch match) {
+        if (!"parent".equals(currentRole())) {
+            return false;
+        }
+        Parent parent = requireParent();
+        Student student = studentMapper.selectById(match.getStudentId());
+        return student != null
+                && parent.getId().equals(student.getGuardianId())
+                && MatchStatusConstants.PENDING_PARENT.equals(match.getStatus())
+                && !Boolean.TRUE.equals(match.getParentConfirm());
     }
 
     private List<TeacherDTO> assembleTeacherDTOs(List<Teacher> teachers) {
@@ -517,5 +595,9 @@ public class TeacherStudentMatchServiceImpl extends AbstractRoleAwareService<Tea
 
     private String trimToNull(String value) {
         return StringUtils.hasText(value) ? value.trim() : null;
+    }
+
+    private String pairKey(Integer teacherId, Integer studentId) {
+        return teacherId + ":" + studentId;
     }
 }

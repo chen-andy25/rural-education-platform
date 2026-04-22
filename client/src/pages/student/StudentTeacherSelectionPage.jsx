@@ -1,7 +1,7 @@
 import { Col, Input, Row } from '../../components/common/primitives';
 import { useCallback, useEffect, useState } from 'react';
 import api from '../../api';
-import { AppButton, EmptyState, FilterToolbar, PageScaffold, StatusTag, SurfaceCard } from '../../components/common';
+import { AppButton, CardTitle, EmptyState, FilterToolbar, PageScaffold, StatusTag, SurfaceCard } from '../../components/common';
 import styles from './StudentTeacherSelectionPage.module.css';
 
 const StudentTeacherSelectionPage = () => {
@@ -51,7 +51,7 @@ const StudentTeacherSelectionPage = () => {
                         <SurfaceCard hoverable className={styles.card}>
                             <div className={styles.cardBody}>
                                 <div className={styles.cardHeader}>
-                                    <span className={styles.name}>{teacher.name}</span>
+                                    <CardTitle as="span" size="sm">{teacher.name}</CardTitle>
                                     <StatusTag tone="info">{teacher.subject || '综合'}</StatusTag>
                                 </div>
                                 <div>教学经验：{teacher.experience || '待补充'}</div>

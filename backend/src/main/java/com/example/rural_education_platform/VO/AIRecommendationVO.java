@@ -14,6 +14,9 @@ public class AIRecommendationVO {
     private Double matchScore;
     private String reason;
     private Date createdAt;
+    private Integer matchId;
+    private String matchStatus;
+    private Boolean canCreateMatch;
     private StudentDTO student;
     private TeacherDTO teacher;
 }

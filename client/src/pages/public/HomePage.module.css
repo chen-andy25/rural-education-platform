@@ -32,7 +32,7 @@
 .roleCard {
     display: grid;
     align-content: flex-start;
-    gap: 10px;
+    gap: var(--space-3);
 }
 
 .featureIcon {
@@ -74,32 +74,15 @@
     color: #8b9e7c;
 }
 
-.featureTitle,
-.roleTitle {
-    font-family: var(--font-heading);
-    font-weight: 700;
-    line-height: 1.2;
-    color: var(--color-foreground);
-    letter-spacing: -0.02em;
-}
-
-.featureTitle {
-    font-size: 1.2rem;
-}
-
 .cardDesc {
     color: var(--text-muted) !important;
-    font-size: 13.5px;
+    font-size: 14px;
     line-height: 1.7;
 }
 
 .roleIcon {
     font-size: 32px;
     line-height: 1;
-}
-
-.roleTitle {
-    font-size: 1.35rem;
 }
 
 .footer {

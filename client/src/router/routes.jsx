@@ -1,3 +1,4 @@
+import { Navigate } from 'react-router-dom';
 import { AppRootLayout, AuthLayout, PublicLayout, RoleLayout } from '../layouts';
 import RoleRedirect from './RoleRedirect';
 
@@ -16,7 +17,7 @@ const roleChildren = {
         { path: 'psychological', lazy: loadPage(() => import('../pages/student/StudentPsychologicalPage')) },
         { path: 'ai-recommendation', lazy: loadPage(() => import('../pages/student/StudentAiRecommendationPage')) },
         { path: 'ai-chat', lazy: loadPage(() => import('../pages/student/StudentAiChatPage')) },
-        { path: 'vibe-code', lazy: loadPage(() => import('../pages/student/StudentVibeCodePage')) },
+        { path: 'vibe-code', element: <Navigate to="/student/ai-chat" replace /> },
         { path: 'matches', lazy: loadPage(() => import('../pages/student/StudentMatchesPage')) }
     ],
     teacher: [

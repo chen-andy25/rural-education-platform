@@ -1,6 +1,6 @@
 .sidebarList {
     display: grid;
-    gap: 8px;
+    gap: var(--space-2);
     min-height: 0;
 }
 
@@ -14,7 +14,7 @@
     border: 1px solid rgba(222, 216, 207, 0.76);
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--space-3);
     text-align: left;
     transition:
         background-color var(--duration-fast) var(--ease-out),
@@ -57,7 +57,7 @@
 .conversationHeader {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--space-2);
     flex-wrap: wrap;
 }
 
@@ -142,7 +142,7 @@
 
 .composer {
     display: grid;
-    gap: 8px;
+    gap: var(--space-2);
 }
 
 .composerRow {
@@ -183,7 +183,7 @@
 }
 
 .modalSearch {
-    margin-bottom: 12px;
+    margin-bottom: var(--space-3);
 }
 
 .modalSelect {

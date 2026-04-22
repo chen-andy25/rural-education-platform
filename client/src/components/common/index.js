@@ -4,6 +4,7 @@ export { default as StatCardSkeleton } from './StatCardSkeleton';
 export { default as AppButton } from './ui/AppButton';
 export { default as SurfaceCard } from './ui/SurfaceCard';
 export { default as SectionHeading } from './ui/SectionHeading';
+export { default as CardTitle } from './ui/CardTitle';
 export { default as OrganicBadge } from './ui/OrganicBadge';
 export { default as StatusTag } from './ui/StatusTag';
 export { default as EmptyState } from './ui/EmptyState';

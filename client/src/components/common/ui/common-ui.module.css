@@ -99,7 +99,7 @@
 
 .headingCopy {
     display: grid;
-    gap: 8px;
+    gap: var(--space-2);
     min-width: 0;
 }
 
@@ -111,14 +111,19 @@
 .headingActions {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--space-3);
     flex-wrap: wrap;
+}
+
+.headingCentered .headingActions {
+    width: 100%;
+    justify-content: center;
 }
 
 .eyebrow {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
 }
 
 .title {
@@ -127,6 +132,31 @@
     font-family: var(--font-heading) !important;
     font-weight: 700 !important;
     letter-spacing: -0.03em !important;
+}
+
+.cardTitle {
+    margin: 0;
+    font-family: var(--font-heading);
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    color: var(--color-foreground);
+}
+
+.cardTitleSm {
+    font-size: 1.125rem;
+}
+
+.cardTitleMd {
+    font-size: 1.2rem;
+}
+
+.cardTitleLg {
+    font-size: 1.35rem;
+}
+
+.cardTitleXl {
+    font-size: 1.6rem;
 }
 
 .subtitle {
@@ -139,7 +169,7 @@
 .badge {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
     padding: 8px 14px;
     border-radius: 999px;
     background: var(--app-accent-soft);
@@ -184,7 +214,7 @@
 .emptyState {
     display: grid;
     justify-items: center;
-    gap: 12px;
+    gap: var(--space-3);
     padding: 36px 20px;
     text-align: center;
 }
@@ -217,13 +247,13 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 12px;
+    gap: var(--space-3);
 }
 
 .fieldHint {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
     color: var(--text-muted);
     font-size: 12px;
     line-height: 1.6;
@@ -232,7 +262,7 @@
 .divider {
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: var(--space-4);
     color: var(--text-muted);
     font-size: 12px;
     text-transform: uppercase;
@@ -250,7 +280,7 @@
 .inputGroup {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: var(--space-3);
     flex-wrap: wrap;
 }
 
@@ -272,7 +302,7 @@
     }
 
     .heading {
-        gap: 12px;
+        gap: var(--space-3);
     }
 
     .headingActions {

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Form, Input, Radio, Space, message } from '../../components/common/primitives';
 import { LockOutlined, UserOutlined } from '@ant-design/icons';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import api from '../../api';
+import { authApi } from '../../api';
 import { AUTH_ROLE_OPTIONS, getRoleLabel } from '../../config/roleUi';
 import { AppButton, AuthPanel, InfoNotice, OrganicBadge, SectionDivider } from '../../components/common';
 import { useUserStore } from '../../store/userStore';
@@ -22,7 +22,7 @@ const LoginPage = () => {
         form.setFieldsValue({ password: '' });
 
         try {
-            const response = await api.post('/auth/login', {
+            const response = await authApi.post('/auth/login', {
                 username: values.username,
                 password: values.password
             });
@@ -151,7 +151,6 @@ const LoginPage = () => {
                 </>
             )}
         >
-            <div className={styles.helperText}>选择角色并登录你的账号</div>
             <Form
                 form={form}
                 layout="vertical"

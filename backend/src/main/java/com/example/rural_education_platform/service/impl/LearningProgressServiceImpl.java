@@ -2,6 +2,7 @@ package com.example.rural_education_platform.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.example.rural_education_platform.constant.MatchStatusConstants;
 import com.example.rural_education_platform.dto.LearningProgressDTO;
 import com.example.rural_education_platform.dto.Result;
 import com.example.rural_education_platform.entity.LearningProgress;
@@ -11,6 +12,7 @@ import com.example.rural_education_platform.mapper.LearningProgressMapper;
 import com.example.rural_education_platform.mapper.StudentMapper;
 import com.example.rural_education_platform.mapper.TeacherMapper;
 import com.example.rural_education_platform.mapper.TeacherStudentMatchMapper;
+import com.example.rural_education_platform.service.DashboardRefreshService;
 import com.example.rural_education_platform.service.LearningProgressService;
 import com.example.rural_education_platform.service.support.AbstractRoleAwareService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +28,8 @@ import java.util.List;
 public class LearningProgressServiceImpl extends AbstractRoleAwareService<LearningProgressMapper, LearningProgress>
         implements LearningProgressService {
 
+    private static final List<String> DASHBOARD_REFRESH_SCOPES = List.of("dashboard");
+
     @Autowired
     private LearningProgressMapper learningProgressMapper;
 
@@ -38,6 +42,9 @@ public class LearningProgressServiceImpl extends AbstractRoleAwareService<Learni
     @Autowired
     private TeacherStudentMatchMapper teacherStudentMatchMapper;
 
+    @Autowired
+    private DashboardRefreshService dashboardRefreshService;
+
     @Override
     @Transactional(readOnly = true)
     public Result getLearningProgress() {
@@ -48,8 +55,8 @@ public class LearningProgressServiceImpl extends AbstractRoleAwareService<Learni
     @Transactional(readOnly = true)
     public Result getStudentLearningProgress(Integer studentId) {
         Integer teacherId = requireTeacher().getId();
-        if (!isMatchedStudent(teacherId, studentId)) {
-            throw AppException.forbidden("该学生与当前教师未匹配");
+        if (!hasActiveRelationship(teacherId, studentId)) {
+            throw AppException.forbidden("该学生与当前教师未建立有效关系");
         }
         return Result.ok(toDTOList(findByStudentId(studentId)));
     }
@@ -58,8 +65,8 @@ public class LearningProgressServiceImpl extends AbstractRoleAwareService<Learni
     @Transactional
     public Result saveStudentLearningProgress(Integer studentId, LearningProgressDTO learningProgressDTO) {
         Integer teacherId = requireTeacher().getId();
-        if (!isMatchedStudent(teacherId, studentId)) {
-            throw AppException.forbidden("该学生与当前教师未匹配");
+        if (!hasActiveRelationship(teacherId, studentId)) {
+            throw AppException.forbidden("该学生与当前教师未建立有效关系");
         }
         if (learningProgressDTO == null || !StringUtils.hasText(learningProgressDTO.getSubject())) {
             throw AppException.badRequest("科目不能为空");
@@ -91,6 +98,7 @@ public class LearningProgressServiceImpl extends AbstractRoleAwareService<Learni
 
         LearningProgressDTO dto = new LearningProgressDTO();
         BeanUtil.copyProperties(learningProgressMapper.selectById(existing.getId()), dto);
+        dashboardRefreshService.refreshForTeacherStudent(teacherId, studentId, DASHBOARD_REFRESH_SCOPES);
         return Result.ok(dto);
     }
 
@@ -112,7 +120,7 @@ public class LearningProgressServiceImpl extends AbstractRoleAwareService<Learni
         return dtoList;
     }
 
-    private boolean isMatchedStudent(Integer teacherId, Integer studentId) {
+    private boolean hasActiveRelationship(Integer teacherId, Integer studentId) {
         if (studentId == null) {
             return false;
         }
@@ -120,7 +128,7 @@ public class LearningProgressServiceImpl extends AbstractRoleAwareService<Learni
                 new LambdaQueryWrapper<TeacherStudentMatch>()
                         .eq(TeacherStudentMatch::getTeacherId, teacherId)
                         .eq(TeacherStudentMatch::getStudentId, studentId)
-                        .eq(TeacherStudentMatch::getStatus, "matched"));
+                        .in(TeacherStudentMatch::getStatus, MatchStatusConstants.ACTIVE_STATUSES));
         return count != null && count > 0;
     }
 }

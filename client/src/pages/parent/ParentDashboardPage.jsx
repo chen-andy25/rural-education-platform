@@ -1,32 +1,22 @@
 import { List } from '../../components/common/primitives';
-import { useEffect, useMemo, useState } from 'react';
-import api from '../../api';
+import { useMemo } from 'react';
+import { useDashboardRealtime, useFetch } from '../../hooks';
 import { MetricGrid, PageScaffold, StatusTag, SurfaceCard } from '../../components/common';
 
 const ParentDashboardPage = () => {
-    const [dashboard, setDashboard] = useState(null);
+    const { data: dashboard, refresh: refreshDashboard } = useFetch('/parent/dashboard', {
+        initialData: null
+    });
 
-    useEffect(() => {
-        let disposed = false;
-
-        api.get('/parent/dashboard')
-            .then((response) => {
-                if (disposed) return;
-                setDashboard(response?.data?.data || null);
-            })
-            .catch(() => {
-                if (disposed) return;
-            });
-
-        return () => {
-            disposed = true;
-        };
-    }, []);
+    useDashboardRealtime({
+        onRefresh: refreshDashboard,
+        scopes: ['dashboard', 'children', 'matches']
+    });
 
     const notices = useMemo(() => ([
-        { title: `已绑定孩子 ${dashboard?.stats?.totalChildren || 0} 人`, tone: 'info', label: '提醒' },
-        { title: `待确认匹配 ${dashboard?.stats?.pendingMatches || 0} 条`, tone: 'warning', label: '待处理' },
-        { title: `最近评估日期 ${dashboard?.stats?.latestAssessmentDate || '暂无'}`, tone: 'success', label: '追踪中' }
+        { title: `已绑定孩子 ${dashboard?.stats?.total_children || 0} 人`, tone: 'info', label: '提醒' },
+        { title: `待确认匹配 ${dashboard?.stats?.pending_matches || 0} 条`, tone: 'warning', label: '待处理' },
+        { title: `最近评估日期 ${dashboard?.stats?.latest_assessment_date || '暂无'}`, tone: 'success', label: '追踪中' }
     ]), [dashboard]);
 
     return (
@@ -34,9 +24,9 @@ const ParentDashboardPage = () => {
             <MetricGrid
                 columns={3}
                 items={[
-                    { title: '孩子数量', value: dashboard?.stats?.totalChildren || 0, hint: '已绑定监护关系' },
-                    { title: '待确认匹配', value: dashboard?.stats?.pendingMatches || 0, hint: '建议尽快处理', accent: '#C18C5D' },
-                    { title: '最近评估日期', value: dashboard?.stats?.latestAssessmentDate || '-', hint: '来自心理评估记录' }
+                    { title: '孩子数量', value: dashboard?.stats?.total_children || 0, hint: '已绑定监护关系' },
+                    { title: '待确认匹配', value: dashboard?.stats?.pending_matches || 0, hint: '建议尽快处理', accent: '#C18C5D' },
+                    { title: '最近评估日期', value: dashboard?.stats?.latest_assessment_date || '-', hint: '来自心理评估记录' }
                 ]}
             />
 

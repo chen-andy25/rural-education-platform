@@ -3,6 +3,7 @@ package com.example.rural_education_platform.service.impl;
 import cn.hutool.core.bean.BeanUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.example.rural_education_platform.constant.MatchStatusConstants;
 import com.example.rural_education_platform.dto.CreateAssessmentDTO;
 import com.example.rural_education_platform.dto.PsychologicalAssessmentDTO;
 import com.example.rural_education_platform.dto.Result;
@@ -21,6 +22,7 @@ import com.example.rural_education_platform.mapper.StudentMapper;
 import com.example.rural_education_platform.mapper.TeacherMapper;
 import com.example.rural_education_platform.mapper.TeacherStudentMatchMapper;
 import com.example.rural_education_platform.mapper.UserMapper;
+import com.example.rural_education_platform.service.DashboardRefreshService;
 import com.example.rural_education_platform.service.PsychologicalAssessmentService;
 import com.example.rural_education_platform.service.support.AbstractRoleAwareService;
 import com.example.rural_education_platform.vo.WellbeingSummaryVO;
@@ -36,6 +38,8 @@ import java.util.List;
 public class PsychologicalAssessmentServiceImpl extends
         AbstractRoleAwareService<PsychologicalAssessmentMapper, PsychologicalAssessment>
         implements PsychologicalAssessmentService {
+
+    private static final List<String> DASHBOARD_REFRESH_SCOPES = List.of("dashboard");
 
     @Autowired
     private PsychologicalAssessmentMapper assessmentMapper;
@@ -55,6 +59,9 @@ public class PsychologicalAssessmentServiceImpl extends
     @Autowired
     private ParentMapper parentMapper;
 
+    @Autowired
+    private DashboardRefreshService dashboardRefreshService;
+
     @Override
     @Transactional(readOnly = true)
     public Result getAssessments() {
@@ -63,7 +70,7 @@ public class PsychologicalAssessmentServiceImpl extends
         List<TeacherStudentMatch> matches = matchMapper.selectList(
                 new LambdaQueryWrapper<TeacherStudentMatch>()
                         .eq(TeacherStudentMatch::getTeacherId, teacher.getId())
-                        .eq(TeacherStudentMatch::getStatus, "matched"));
+                        .in(TeacherStudentMatch::getStatus, MatchStatusConstants.ACTIVE_STATUSES));
 
         List<Integer> studentIds = new ArrayList<>();
         for (TeacherStudentMatch match : matches) {
@@ -101,10 +108,10 @@ public class PsychologicalAssessmentServiceImpl extends
                 new LambdaQueryWrapper<TeacherStudentMatch>()
                         .eq(TeacherStudentMatch::getTeacherId, teacher.getId())
                         .eq(TeacherStudentMatch::getStudentId, student.getId())
-                        .eq(TeacherStudentMatch::getStatus, "matched")
+                        .in(TeacherStudentMatch::getStatus, MatchStatusConstants.ACTIVE_STATUSES)
                         .last("limit 1"));
         if (match == null) {
-            throw AppException.forbidden("该学生与您没有匹配关系");
+            throw AppException.forbidden("该学生与您没有有效关系");
         }
 
         PsychologicalAssessment assessment = new PsychologicalAssessment();
@@ -118,6 +125,7 @@ public class PsychologicalAssessmentServiceImpl extends
         assessment.setUpdatedAt(new Date());
         assessmentMapper.insert(assessment);
 
+        dashboardRefreshService.refreshForTeacherStudent(teacher.getId(), student.getId(), DASHBOARD_REFRESH_SCOPES);
         return Result.ok(toAssessmentDTO(assessmentMapper.selectById(assessment.getId())));
     }
 
@@ -147,6 +155,8 @@ public class PsychologicalAssessmentServiceImpl extends
         assessment.setUpdatedAt(new Date());
         assessmentMapper.updateById(assessment);
 
+        Teacher teacher = requireTeacher();
+        dashboardRefreshService.refreshForTeacherStudent(teacher.getId(), assessment.getStudentId(), DASHBOARD_REFRESH_SCOPES);
         return Result.ok(toAssessmentDTO(assessmentMapper.selectById(id)));
     }
 
@@ -215,6 +225,7 @@ public class PsychologicalAssessmentServiceImpl extends
         assessment.setUpdatedAt(new Date());
         assessmentMapper.insert(assessment);
 
+        dashboardRefreshService.refreshForStudentNetwork(student.getId(), DASHBOARD_REFRESH_SCOPES);
         return Result.ok(toAssessmentDTO(assessmentMapper.selectById(assessment.getId())));
     }
 

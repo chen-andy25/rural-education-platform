@@ -3,10 +3,12 @@ package com.example.rural_education_platform.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.example.rural_education_platform.dto.Result;
+import com.example.rural_education_platform.entity.LearningProgress;
 import com.example.rural_education_platform.entity.Parent;
 import com.example.rural_education_platform.entity.PsychologicalAssessment;
 import com.example.rural_education_platform.entity.Student;
 import com.example.rural_education_platform.entity.User;
+import com.example.rural_education_platform.mapper.LearningProgressMapper;
 import com.example.rural_education_platform.mapper.PsychologicalAssessmentMapper;
 import com.example.rural_education_platform.mapper.StudentMapper;
 import com.example.rural_education_platform.mapper.UserMapper;
@@ -17,11 +19,13 @@ import com.example.rural_education_platform.vo.parent.ParentReportRowVO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -29,6 +33,7 @@ public class ParentAssessmentViewServiceImpl extends AbstractRoleAwareService<co
         implements ParentAssessmentViewService {
 
     private final StudentMapper studentMapper;
+    private final LearningProgressMapper learningProgressMapper;
     private final PsychologicalAssessmentMapper psychologicalAssessmentMapper;
     private final UserMapper userMapper;
 
@@ -40,26 +45,39 @@ public class ParentAssessmentViewServiceImpl extends AbstractRoleAwareService<co
             return Result.ok(new ArrayList<>());
         }
 
-        List<PsychologicalAssessment> assessments = psychologicalAssessmentMapper.selectList(
-                new QueryWrapper<PsychologicalAssessment>()
-                        .in("student_id", context.childIds())
-                        .orderByDesc("assessment_date"));
+        List<LearningProgress> progressList = learningProgressMapper.selectList(
+                new LambdaQueryWrapper<LearningProgress>()
+                        .in(LearningProgress::getStudentId, context.childIds())
+                        .orderByDesc(LearningProgress::getLastUpdated)
+                        .orderByDesc(LearningProgress::getId));
 
-        Map<Integer, ParentReportRowVO> latestRows = new LinkedHashMap<>();
-        for (PsychologicalAssessment assessment : assessments) {
-            if (latestRows.containsKey(assessment.getStudentId())) {
-                continue;
-            }
-            ParentReportRowVO row = new ParentReportRowVO();
-            row.setId(assessment.getId());
-            row.setStudentId(assessment.getStudentId());
-            row.setStudentName(resolveStudentName(context, assessment.getStudentId()));
-            row.setScore(assessment.getScore());
-            row.setAssessmentDate(assessment.getAssessmentDate());
-            row.setComments(assessment.getComments());
-            latestRows.put(assessment.getStudentId(), row);
+        Map<Integer, List<LearningProgress>> progressByStudentId = new LinkedHashMap<>();
+        for (LearningProgress progress : progressList) {
+            progressByStudentId.computeIfAbsent(progress.getStudentId(), ignored -> new ArrayList<>()).add(progress);
         }
-        return Result.ok(new ArrayList<>(latestRows.values()));
+
+        List<ParentReportRowVO> rows = new ArrayList<>();
+        for (Integer childId : context.childIds()) {
+            List<LearningProgress> childProgress = progressByStudentId.getOrDefault(childId, List.of());
+            ParentReportRowVO row = new ParentReportRowVO();
+            row.setStudentId(childId);
+            row.setStudentName(resolveStudentName(context, childId));
+            row.setSubjectsCount((int) childProgress.stream()
+                    .map(LearningProgress::getSubject)
+                    .filter(StringUtils::hasText)
+                    .distinct()
+                    .count());
+            row.setAverageProgress(roundAverage(childProgress));
+
+            LearningProgress latestProgress = childProgress.isEmpty() ? null : childProgress.get(0);
+            if (latestProgress != null) {
+                row.setLatestSubject(latestProgress.getSubject());
+                row.setLatestUpdated(latestProgress.getLastUpdated());
+                row.setLatestNotes(latestProgress.getNotes());
+            }
+            rows.add(row);
+        }
+        return Result.ok(rows);
     }
 
     @Override
@@ -143,6 +161,16 @@ public class ParentAssessmentViewServiceImpl extends AbstractRoleAwareService<co
             return user.getName();
         }
         return "未知学生";
+    }
+
+    private double roundAverage(List<LearningProgress> childProgress) {
+        double average = childProgress.stream()
+                .map(LearningProgress::getProgress)
+                .filter(Objects::nonNull)
+                .mapToDouble(Double::doubleValue)
+                .average()
+                .orElse(0.0);
+        return Math.round(average * 100.0) / 100.0;
     }
 
     private record ParentChildrenContext(

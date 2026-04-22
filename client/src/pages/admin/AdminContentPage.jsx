@@ -1,7 +1,8 @@
-import { Button, Form, Input, Modal, Popconfirm, Select, Space, Upload } from '../../components/common/primitives';
+import { Button, Form, Input, Modal, Popconfirm, Select, Space, Upload, message } from '../../components/common/primitives';
 import { UploadOutlined } from '@ant-design/icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import api from '../../api';
+import { downloadFile } from '../../utils/download';
 import {
     DataTableShell,
     FilterToolbar,
@@ -152,8 +153,12 @@ const AdminContentPage = () => {
         }
     }, [editingRow, refreshCurrentPage]);
 
-    const download = useCallback((id) => {
-        window.open(`/admin/content/resources/${id}/download`, '_blank');
+    const download = useCallback(async (row) => {
+        try {
+            await downloadFile(`/admin/content/resources/${row.id}/download`, row.title || `resource-${row.id}`);
+        } catch (error) {
+            message.error(error?.response?.data?.message || '资源下载失败');
+        }
     }, []);
 
     return (
@@ -207,7 +212,7 @@ const AdminContentPage = () => {
                             title: '操作',
                             render: (_, row) => (
                                 <Space>
-                                    <Button size="small" onClick={() => download(row.id)}>下载</Button>
+                                    <Button size="small" onClick={() => download(row)}>下载</Button>
                                     <Button size="small" onClick={() => openEdit(row)}>编辑</Button>
                                     <Popconfirm title="确认删除该资源？" onConfirm={() => remove(row.id)}>
                                         <Button size="small" danger>删除</Button>

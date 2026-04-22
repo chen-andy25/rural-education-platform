@@ -1,6 +1,6 @@
 import { Col, List, Row } from '../../components/common/primitives';
-import { useMemo } from 'react';
-import { useFetch } from '../../hooks';
+import { useCallback, useMemo } from 'react';
+import { useDashboardRealtime, useFetch } from '../../hooks';
 import {
     ChartPanel,
     MetricGrid,
@@ -11,18 +11,28 @@ import {
 import { PieChart, BarChart, LineChart } from '../../components/common/Charts';
 
 const StudentDashboardPage = () => {
-    const { data: summary, loading: summaryLoading } = useFetch('/wellbeing/summary', {
+    const { data: summary, loading: summaryLoading, refresh: refreshSummary } = useFetch('/wellbeing/summary', {
         initialData: null
     });
 
-    const { data: matches, loading: matchesLoading } = useFetch('/student/matches/list', {
+    const { data: matches, loading: matchesLoading, refresh: refreshMatches } = useFetch('/student/matches/list', {
         initialData: [],
         transform: (res) => res || []
     });
 
-    const { data: progress, loading: progressLoading } = useFetch('/student/learning-progress', {
+    const { data: progress, loading: progressLoading, refresh: refreshProgress } = useFetch('/student/learning-progress', {
         initialData: [],
         transform: (res) => Array.isArray(res) ? res : []
+    });
+
+    const refreshAll = useCallback(
+        () => Promise.all([refreshSummary(), refreshMatches(), refreshProgress()]),
+        [refreshMatches, refreshProgress, refreshSummary]
+    );
+
+    useDashboardRealtime({
+        onRefresh: refreshAll,
+        scopes: ['dashboard']
     });
 
     const pendingMatches = useMemo(
@@ -36,7 +46,7 @@ const StudentDashboardPage = () => {
     );
 
     const tasks = useMemo(() => [
-        { title: '查看最新心理评估反馈', status: summary?.recentAssessments?.length ? 'success' : 'warning', label: summary?.recentAssessments?.length ? '已完成' : '待完成' },
+        { title: '查看最新心理评估反馈', status: summary?.recent_assessments?.length ? 'success' : 'warning', label: summary?.recent_assessments?.length ? '已完成' : '待完成' },
         { title: `处理 ${pendingMatches} 个待确认匹配请求`, status: pendingMatches > 0 ? 'warning' : 'success', label: pendingMatches > 0 ? '待完成' : '已完成' },
         { title: `与 ${matchedCount} 位教师保持每周沟通`, status: matchedCount > 0 ? 'info' : 'neutral', label: matchedCount > 0 ? '进行中' : '待开始' },
         { title: '完成本周学习进度更新', status: progress.length > 0 ? 'info' : 'neutral', label: progress.length > 0 ? '进行中' : '待开始' }
@@ -75,11 +85,11 @@ const StudentDashboardPage = () => {
                 loading={loading}
                 columns={3}
                 items={[
-                    { title: '心理评估次数', value: summary?.totalAssessments || 8, hint: '累计评估记录' },
+                    { title: '心理评估次数', value: summary?.total_assessments ?? 0, hint: '累计评估记录' },
                     { title: '已匹配教师', value: matchedCount, hint: `还有 ${pendingMatches} 个待处理`, accent: '#52c41a' },
                     {
                         title: '平均心理评分',
-                        value: summary?.averageScore ? Number(summary.averageScore).toFixed(1) : '80.5',
+                        value: summary?.average_score ? Number(summary.average_score).toFixed(1) : '-',
                         hint: '来自历史评估'
                     }
                 ]}

@@ -6,8 +6,11 @@ export const useUserStore = create(
         (set) => ({
             user: null,
             accessToken: null,
-            setAuth: ({ user, accessToken }) => set({ user, accessToken }),
-            clearAuth: () => set({ user: null, accessToken: null })
+            authResolved: false,
+            setAuth: ({ user, accessToken }) => set({ user, accessToken, authResolved: true }),
+            clearAuth: () => set({ user: null, accessToken: null, authResolved: true }),
+            markAuthResolved: () => set({ authResolved: true }),
+            resetAuthResolution: () => set({ authResolved: false })
         }),
         {
             name: 'rural-education-auth',

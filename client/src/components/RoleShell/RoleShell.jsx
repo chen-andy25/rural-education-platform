@@ -2,7 +2,7 @@ import { createElement, useCallback, useState } from 'react';
 import { Avatar, Button, Dropdown, Layout, Menu, Space, Typography } from 'antd';
 import { LogoutOutlined, MenuFoldOutlined, MenuUnfoldOutlined, UserOutlined } from '@ant-design/icons';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
-import api from '../../api';
+import api, { authApi } from '../../api';
 import AppThemeProvider from '../theme/AppThemeProvider';
 import { roleNavigationMap } from '../../config/roleNavigation';
 import { roleThemeMap } from '../../config/roleTheme';
@@ -42,7 +42,7 @@ const RoleShell = ({ role }) => {
 
     const handleLogout = useCallback(async () => {
         try {
-            await api.post('/auth/logout');
+            await authApi.post('/auth/logout');
         } catch {
             // Ignore network errors; always clear local session.
         } finally {

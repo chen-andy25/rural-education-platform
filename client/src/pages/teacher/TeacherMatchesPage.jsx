@@ -1,10 +1,13 @@
 import { Button, Input, Select, Space } from '../../components/common/primitives';
-import { UserOutlined, CheckOutlined, CloseOutlined } from '@ant-design/icons';
+import { UserOutlined, CheckOutlined, CloseOutlined, MessageOutlined } from '@ant-design/icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import api from '../../api';
+import { useDashboardRealtime } from '../../hooks';
 import { DataTableShell, FormSection, PageScaffold, StatusTag } from '../../components/common';
 
 const TeacherMatchesPage = () => {
+    const navigate = useNavigate();
     const [loading, setLoading] = useState(false);
     const [rows, setRows] = useState([]);
     const [candidates, setCandidates] = useState([]);
@@ -22,11 +25,14 @@ const TeacherMatchesPage = () => {
                 studentName: item.studentName || item.student?.user?.name || '未知学生',
                 studentGrade: item.studentGrade || item.student?.grade || '未知年级',
                 studentSchool: item.studentSchool || item.student?.school || '',
+                studentLearningNeeds: item.studentLearningNeeds || item.student?.learningNeeds || item.student?.learning_needs || '',
                 status: item.status,
                 requestMessage: item.requestMessage || item.request_message || '',
                 createdAt: item.createdAt || item.created_at,
                 teacherConfirm: item.teacherConfirm ?? item.teacher_confirm,
-                studentConfirm: item.studentConfirm ?? item.student_confirm
+                studentConfirm: item.studentConfirm ?? item.student_confirm,
+                canTeacherConfirm: item.canTeacherConfirm ?? item.can_teacher_confirm,
+                canMessage: item.canMessage ?? item.can_message
             }));
 
             setRows(formatted);
@@ -66,6 +72,11 @@ const TeacherMatchesPage = () => {
         fetchCandidates();
     }, [fetchRows, fetchCandidates]);
 
+    useDashboardRealtime({
+        onRefresh: () => Promise.all([fetchRows(), fetchCandidates()]),
+        scopes: ['matches']
+    });
+
     const columns = useMemo(() => ([
         {
             title: '学生',
@@ -73,13 +84,15 @@ const TeacherMatchesPage = () => {
             render: (_, record) => (
                 <div>
                     <strong>{record.studentName}</strong>
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{record.studentGrade}</div>
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                        {[record.studentGrade, record.studentSchool].filter(Boolean).join(' · ') || '暂无学生信息'}
+                    </div>
                 </div>
             )
         },
         {
             title: '学习需求',
-            dataIndex: 'studentSchool',
+            dataIndex: 'studentLearningNeeds',
             key: 'school',
             render: (text) => text || '暂无'
         },
@@ -87,8 +100,11 @@ const TeacherMatchesPage = () => {
             title: '状态',
             key: 'status',
             render: (_, record) => {
-                if (record.status === 'matched' || (record.teacherConfirm && record.studentConfirm)) {
+                if (record.status === 'matched') {
                     return <StatusTag tone="success">已匹配</StatusTag>;
+                }
+                if (record.status === 'pending_parent') {
+                    return <StatusTag tone="info">待家长确认</StatusTag>;
                 }
                 if (record.status === 'rejected') {
                     return <StatusTag tone="error">已拒绝</StatusTag>;
@@ -108,10 +124,17 @@ const TeacherMatchesPage = () => {
             key: 'action',
             width: 150,
             render: (_, record) => {
-                const isMatched = record.status === 'matched' || (record.teacherConfirm && record.studentConfirm);
                 const isRejected = record.status === 'rejected';
-                if (isMatched) return <StatusTag tone="success">已完成</StatusTag>;
+                if (record.canMessage) {
+                    return (
+                        <Button size="small" icon={<MessageOutlined />} onClick={() => navigate('/teacher/chat')}>
+                            去沟通
+                        </Button>
+                    );
+                }
+                if (record.status === 'matched') return <StatusTag tone="success">已匹配</StatusTag>;
                 if (isRejected) return <StatusTag tone="error">已拒绝</StatusTag>;
+                if (!record.canTeacherConfirm) return <StatusTag tone="info">等待对方</StatusTag>;
                 return (
                     <Space>
                         <Button size="small" type="primary" icon={<CheckOutlined />} onClick={() => decide(record.id, true)}>同意</Button>
@@ -120,7 +143,7 @@ const TeacherMatchesPage = () => {
                 );
             }
         }
-    ]), [decide]);
+    ]), [decide, navigate]);
 
     return (
         <PageScaffold title="匹配管理" subtitle="既可以主动发起新匹配，也能处理学生侧提交的匹配请求。" eyebrow={<StatusTag tone="info"><UserOutlined /> 教师匹配台</StatusTag>}>

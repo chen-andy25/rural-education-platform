@@ -2,6 +2,8 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import viteCompression from 'vite-plugin-compression'
 
+const backendTarget = 'http://localhost:3002';
+
 const getPackageName = (id) => {
     const normalizedId = id.replace(/\\/g, '/');
     const nodeModulesPath = normalizedId.split('node_modules/')[1];
@@ -74,16 +76,21 @@ export default defineConfig({
     server: {
         port: 5173,
         proxy: {
-            '/api': {
-                target: 'http://localhost:3002',
+            '/auth': {
+                target: backendTarget,
                 changeOrigin: true
             },
+            '/api': {
+                target: backendTarget,
+                changeOrigin: true,
+                rewrite: (path) => path.replace(/^\/api/, '')
+            },
             '/ws': {
-                target: 'http://localhost:3002',
+                target: backendTarget,
                 ws: true
             },
             '/uploads': {
-                target: 'http://localhost:3002',
+                target: backendTarget,
                 changeOrigin: true
             }
         }

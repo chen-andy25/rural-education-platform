@@ -3,41 +3,17 @@ import { RobotOutlined, SendOutlined, UserOutlined } from '@ant-design/icons';
 import { useMemo, useState } from 'react';
 import api from '../../api';
 import { useUserStore } from '../../store/userStore';
-import { AppButton, EmptyState, SurfaceCard, WorkbenchPanel } from '../../components/common';
+import { AppButton, EmptyState, InfoNotice, SurfaceCard, WorkbenchPanel } from '../../components/common';
 import styles from './StudentAiChatPage.module.css';
 
 const { TextArea } = Input;
-
-const AI_RESPONSES = {
-    math: '这道题的关键在于先梳理已知条件与未知条件，再选择合适公式逐步求解。',
-    english: '建议从词汇、语法和场景表达三个维度拆开学习，效果会更稳定。',
-    chinese: '先看题目再读文章，带着问题找重点，阅读理解会更高效。',
-    study: '把长期目标拆成可执行的小目标，再配合番茄钟节奏会更容易坚持。',
-    default: '这是一个很好的问题，我们可以先把问题拆开，再一步步找到适合你的学习方法。'
-};
-
-function getSimulatedResponse(userMessage) {
-    const msg = userMessage.toLowerCase();
-    let category = 'default';
-
-    if (msg.includes('数学') || msg.includes('分数') || msg.includes('方程') || msg.includes('几何')) {
-        category = 'math';
-    } else if (msg.includes('英语') || msg.includes('单词') || msg.includes('词汇') || msg.includes('语法')) {
-        category = 'english';
-    } else if (msg.includes('语文') || msg.includes('作文') || msg.includes('阅读') || msg.includes('古诗')) {
-        category = 'chinese';
-    } else if (msg.includes('计划') || msg.includes('方法') || msg.includes('效率') || msg.includes('学习')) {
-        category = 'study';
-    }
-
-    return `${AI_RESPONSES[category]}\n\n提示：当前为模拟响应模式，配置 AI 服务后可以获得更精准的回答。`;
-}
 
 const StudentAiChatPage = () => {
     const { message } = App.useApp();
     const [messages, setMessages] = useState([]);
     const [input, setInput] = useState('');
     const [loading, setLoading] = useState(false);
+    const [error, setError] = useState('');
     const user = useUserStore((state) => state.user);
 
     const sendMessage = async () => {
@@ -53,22 +29,18 @@ const StudentAiChatPage = () => {
             const data = response?.data?.data;
             const aiMsg = {
                 role: 'assistant',
-                content: data?.reply || data?.content || getSimulatedResponse(userMsg.content),
-                timestamp: new Date().toLocaleTimeString(),
-                isSimulated: !data?.reply && !data?.content
+                content: data?.reply || data?.content || '',
+                timestamp: new Date().toLocaleTimeString()
             };
+            if (!aiMsg.content) {
+                throw new Error('empty reply');
+            }
             setMessages((prev) => [...prev, aiMsg]);
-        } catch {
-            setMessages((prev) => [
-                ...prev,
-                {
-                    role: 'assistant',
-                    content: getSimulatedResponse(userMsg.content),
-                    timestamp: new Date().toLocaleTimeString(),
-                    isSimulated: true
-                }
-            ]);
-            message.warning('AI 服务暂不可用，已切换到模拟回复模式。');
+            setError('');
+        } catch (requestError) {
+            const errorText = requestError?.response?.data?.message || 'AI 服务暂不可用，请检查本地配置后重试。';
+            setError(errorText);
+            message.warning(errorText);
         } finally {
             setLoading(false);
         }
@@ -84,13 +56,14 @@ const StudentAiChatPage = () => {
                 <li>学习计划与效率提升</li>
             </ul>
             <div className={styles.asideHint}>
-                当 AI 服务不可用时，页面会自动回退到模拟回复模式，保证交互不断档。
+                AI 助手会直接调用后端真实模型接口，不再使用本地模拟回复。
             </div>
         </div>
     ), []);
 
     const main = (
         <div className={styles.chatMain}>
+            {error ? <InfoNotice tone="warning" title="AI 助手暂不可用" description={error} /> : null}
             <div className={styles.chatViewport}>
                 {messages.length === 0 ? (
                     <EmptyState title="向 AI 学习助手提问" description="支持数学、英语、语文和学习方法等问题。" icon={<RobotOutlined />} />
@@ -99,16 +72,13 @@ const StudentAiChatPage = () => {
                         dataSource={messages}
                         renderItem={(item) => {
                             const isMine = item.role === 'user';
-                            const assistantAvatarClass = item.isSimulated
-                                ? [styles.assistantAvatar, styles.assistantAvatarSimulated].join(' ')
-                                : styles.assistantAvatar;
 
                             return (
                                 <div className={[styles.chatRow, isMine && styles.chatRowMine].filter(Boolean).join(' ')}>
                                     <div className={styles.chatStack}>
-                                        {!isMine ? <Avatar icon={<RobotOutlined />} className={assistantAvatarClass} /> : null}
+                                        {!isMine ? <Avatar icon={<RobotOutlined />} className={styles.assistantAvatar} /> : null}
                                         <SurfaceCard
-                                            variant={isMine ? 'accent' : item.isSimulated ? 'muted' : 'default'}
+                                            variant={isMine ? 'accent' : 'default'}
                                             padded
                                             className={styles.messageCard}
                                         >

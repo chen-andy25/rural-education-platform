@@ -16,6 +16,7 @@ com\example\rural_education_platform\exception\GlobalExceptionHandler.class
 com\example\rural_education_platform\service\UserService.class
 com\example\rural_education_platform\controller\admin\AIController.class
 com\example\rural_education_platform\controller\parent\ParentReportsController.class
+com\example\rural_education_platform\service\impl\AIRecommendationServiceImpl$ScoredStudent.class
 com\example\rural_education_platform\service\StudentService.class
 com\example\rural_education_platform\config\SecurityConfig.class
 com\example\rural_education_platform\service\impl\PsychologicalAssessmentServiceImpl.class
@@ -40,6 +41,7 @@ com\example\rural_education_platform\dto\ProfileUpdateDTO.class
 com\example\rural_education_platform\dto\UpdateMatchStatusDTO.class
 com\example\rural_education_platform\mapper\TeacherMapper.class
 com\example\rural_education_platform\vo\LoginResponseVO.class
+com\example\rural_education_platform\service\AICompletionService$EffectiveAIConfig.class
 com\example\rural_education_platform\service\ContentModerationService.class
 com\example\rural_education_platform\dto\UpdateUserStatusDTO.class
 com\example\rural_education_platform\vo\RecentActivityVO.class
@@ -47,6 +49,8 @@ com\example\rural_education_platform\vo\admin\AdminSettingsVO.class
 com\example\rural_education_platform\controller\teacher\TeacherStudentController.class
 com\example\rural_education_platform\entity\AuthRefreshToken.class
 com\example\rural_education_platform\dto\LearningProgressDTO.class
+com\example\rural_education_platform\config\AIProperties.class
+com\example\rural_education_platform\constant\SystemSettingKeys.class
 com\example\rural_education_platform\controller\student\StudentWellbeingController.class
 com\example\rural_education_platform\service\impl\ResourceShareServiceImpl.class
 com\example\rural_education_platform\controller\parent\ParentChatController.class
@@ -67,6 +71,7 @@ com\example\rural_education_platform\controller\student\StudentChatController.cl
 com\example\rural_education_platform\websocket\WebSocketEventService.class
 com\example\rural_education_platform\dto\UserPageQueryDTO.class
 com\example\rural_education_platform\controller\admin\AdminDashboardController.class
+com\example\rural_education_platform\dto\AIChatRequestDTO.class
 com\example\rural_education_platform\dto\PageDTO.class
 com\example\rural_education_platform\service\impl\AIRecommendationServiceImpl.class
 com\example\rural_education_platform\controller\student\StudentLearningProgressController.class
@@ -79,11 +84,14 @@ com\example\rural_education_platform\controller\ResourceShareController.class
 com\example\rural_education_platform\service\PsychologicalAssessmentService.class
 com\example\rural_education_platform\entity\Student.class
 com\example\rural_education_platform\service\AdminDashboardService.class
+com\example\rural_education_platform\constant\MatchStatusConstants.class
 com\example\rural_education_platform\service\impl\ParentDashboardServiceImpl.class
+com\example\rural_education_platform\dto\AdminAIConfigUpdateDTO.class
 com\example\rural_education_platform\entity\Teacher.class
 com\example\rural_education_platform\dto\UpdateUserDTO.class
 com\example\rural_education_platform\dto\UserDTO.class
 com\example\rural_education_platform\controller\teacher\TeacherChatController.class
+com\example\rural_education_platform\service\DashboardRefreshService.class
 com\example\rural_education_platform\vo\WellbeingSummaryVO.class
 com\example\rural_education_platform\controller\teacher\TeacherPsychologyController.class
 com\example\rural_education_platform\entity\LearningProgress.class
@@ -102,9 +110,11 @@ com\example\rural_education_platform\controller\teacher\TeacherLearningProgressC
 com\example\rural_education_platform\dto\CreateUserDTO.class
 com\example\rural_education_platform\entity\SystemSetting.class
 com\example\rural_education_platform\entity\TeacherStudentMatch.class
+com\example\rural_education_platform\controller\AIChatController.class
 com\example\rural_education_platform\config\WebSocketConfig$1.class
 com\example\rural_education_platform\entity\Parent.class
 com\example\rural_education_platform\config\WebSocketConfig.class
+com\example\rural_education_platform\service\impl\AIRecommendationServiceImpl$ScoredTeacher.class
 com\example\rural_education_platform\mapper\SystemSettingMapper.class
 com\example\rural_education_platform\config\MybatisPlusConfig.class
 com\example\rural_education_platform\dto\TeacherDTO.class
@@ -117,6 +127,7 @@ com\example\rural_education_platform\filter\RateLimitFilter$RateLimitRule.class
 com\example\rural_education_platform\service\impl\SystemSettingServiceImpl.class
 com\example\rural_education_platform\service\AuthRefreshTokenService.class
 com\example\rural_education_platform\service\LearningProgressService.class
+com\example\rural_education_platform\vo\admin\AdminAIConfigVO.class
 com\example\rural_education_platform\dto\BindChildDTO.class
 com\example\rural_education_platform\mapper\MessageMapper.class
 com\example\rural_education_platform\service\ParentDashboardService.class
@@ -132,6 +143,8 @@ com\example\rural_education_platform\vo\parent\ParentDashboardResponseVO.class
 com\example\rural_education_platform\vo\common\PaginationVO.class
 com\example\rural_education_platform\service\ParentChildrenService.class
 com\example\rural_education_platform\service\impl\ParentAssessmentViewServiceImpl.class
+com\example\rural_education_platform\dto\AIChatResponseDTO.class
+com\example\rural_education_platform\service\AICompletionService.class
 com\example\rural_education_platform\service\TeacherStudentMatchService.class
 com\example\rural_education_platform\dto\CreateMatchDTO.class
 com\example\rural_education_platform\assembler\StudentViewAssembler.class
@@ -155,7 +168,6 @@ com\example\rural_education_platform\util\JwtUtil.class
 com\example\rural_education_platform\dto\UpdateSystemSettingDTO.class
 com\example\rural_education_platform\service\impl\UserServiceImpl.class
 com\example\rural_education_platform\config\UploadFileConfig.class
-com\example\rural_education_platform\POJO\PageRequest.class
 com\example\rural_education_platform\dto\PsychologicalAssessmentDTO.class
 com\example\rural_education_platform\dto\ResourceShareDTO.class
 com\example\rural_education_platform\filter\RateLimitFilter.class

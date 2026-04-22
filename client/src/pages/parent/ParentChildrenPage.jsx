@@ -1,12 +1,15 @@
 import { Button, Form, Input, InputNumber, Modal, Popconfirm, Space } from '../../components/common/primitives';
 import { useCallback, useEffect, useState } from 'react';
 import api from '../../api';
+import { useDashboardRealtime } from '../../hooks';
 import {
     DataTableShell,
     FilterToolbar,
     PageScaffold,
     StatusTag
 } from '../../components/common';
+
+const getStudentRow = (row) => row?.student || row || {};
 
 const ParentChildrenPage = () => {
     const [loading, setLoading] = useState(false);
@@ -62,6 +65,11 @@ const ParentChildrenPage = () => {
     const refreshCurrentPage = useCallback(async () => {
         await fetchRows({ page: pagination.current, pageSize: pagination.pageSize });
     }, [fetchRows, pagination]);
+
+    useDashboardRealtime({
+        onRefresh: refreshCurrentPage,
+        scopes: ['children', 'matches']
+    });
 
     const handleBind = useCallback(async (values) => {
         setSubmitting(true);
@@ -141,14 +149,16 @@ const ParentChildrenPage = () => {
                         fetchRows({ page: pager.current, pageSize: pager.pageSize });
                     },
                     columns: [
-                        { title: '学生用户名', dataIndex: 'username' },
-                        { title: '姓名', dataIndex: 'name' },
-                        { title: '年级', dataIndex: 'grade' },
-                        { title: '学校', dataIndex: 'school' },
+                        { title: '学生用户名', render: (_, row) => getStudentRow(row).user?.username || row.username || '-' },
+                        { title: '姓名', render: (_, row) => getStudentRow(row).user?.name || row.name || '-' },
+                        { title: '年级', render: (_, row) => getStudentRow(row).grade || row.grade || '-' },
+                        { title: '学校', render: (_, row) => getStudentRow(row).school || row.school || '-' },
                         {
                             title: '心理状态',
-                            dataIndex: 'psychological_status',
-                            render: (value) => <StatusTag tone={value === '良好' ? 'success' : 'warning'}>{value || '未设置'}</StatusTag>
+                            render: (_, row) => {
+                                const value = getStudentRow(row).psychological_status || getStudentRow(row).psychologicalStatus || row.psychological_status;
+                                return <StatusTag tone={value === '良好' ? 'success' : 'warning'}>{value || '未设置'}</StatusTag>;
+                            }
                         },
                         {
                             title: '操作',

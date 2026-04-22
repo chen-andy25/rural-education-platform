@@ -2,18 +2,10 @@
     margin: 20px 0 12px;
 }
 
-.helperText {
-    display: block;
-    margin-bottom: 16px;
-    text-align: center;
-    color: var(--text-muted);
-    font-size: 13px;
-}
-
 .linkActions {
     display: flex;
     justify-content: center;
-    gap: 8px;
+    gap: var(--space-3);
     flex-wrap: wrap;
 }
 
