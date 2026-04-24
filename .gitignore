@@ -1,10 +1,10 @@
 # ── Build artifacts ──
 backend/target/
-server/target/
 client/dist/
 client/dist-ssr/
 
 # ── Runtime ──
+.run/
 uploads/
 backend/test-uploads/
 
@@ -16,6 +16,7 @@ node_modules/
 npm-debug.log*
 yarn-debug.log*
 pnpm-debug.log*
+tmp_download_verify*.bin
 
 # ── Environment ──
 *.local

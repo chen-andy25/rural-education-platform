@@ -1,18 +1,18 @@
 package com.example.rural_education_platform.controller.login;
 
+import com.example.rural_education_platform.config.RefreshTokenProperties;
 import com.example.rural_education_platform.dto.LoginDTO;
 import com.example.rural_education_platform.dto.ProfileUpdateDTO;
 import com.example.rural_education_platform.dto.RegisterDTO;
 import com.example.rural_education_platform.dto.Result;
 import com.example.rural_education_platform.dto.UserContextDTO;
+import com.example.rural_education_platform.exception.AppException;
 import com.example.rural_education_platform.vo.LoginResponseVO;
 import com.example.rural_education_platform.service.AuthRefreshTokenService;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import lombok.RequiredArgsConstructor;
 
 import java.time.Duration;
 import java.util.LinkedHashMap;
@@ -31,25 +32,11 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/auth")
+@RequiredArgsConstructor
 public class AuthController {
 
-    @Autowired
-    private AuthRefreshTokenService authRefreshTokenService;
-
-    @Value("${app.refresh-token.name}")
-    private String refreshTokenName;
-
-    @Value("${app.refresh-token.path}")
-    private String refreshTokenPath;
-
-    @Value("${app.refresh-token.expires-days}")
-    private int refreshTokenExpiresDays;
-
-    @Value("${app.refresh-token.secure}")
-    private boolean refreshTokenSecure;
-
-    @Value("${app.refresh-token.same-site}")
-    private String refreshTokenSameSite;
+    private final AuthRefreshTokenService authRefreshTokenService;
+    private final RefreshTokenProperties refreshTokenProperties;
 
     @PostMapping("/login")
     public ResponseEntity<Result> login(
@@ -115,7 +102,7 @@ public class AuthController {
             return null;
         }
         for (Cookie cookie : request.getCookies()) {
-            if (refreshTokenName.equals(cookie.getName())) {
+            if (refreshTokenProperties.getName().equals(cookie.getName())) {
                 return cookie.getValue();
             }
         }
@@ -124,11 +111,11 @@ public class AuthController {
 
     private void setRefreshCookie(HttpServletRequest request, HttpServletResponse response, String token) {
         boolean secure = shouldUseSecureCookie(request);
-        Cookie cookie = new Cookie(refreshTokenName, token);
+        Cookie cookie = new Cookie(refreshTokenProperties.getName(), token);
         cookie.setHttpOnly(true);
         cookie.setSecure(secure);
-        cookie.setPath(refreshTokenPath);
-        int maxAgeSeconds = refreshTokenExpiresDays * 24 * 60 * 60;
+        cookie.setPath(refreshTokenProperties.getPath());
+        int maxAgeSeconds = refreshTokenProperties.getExpiresDays() * 24 * 60 * 60;
         cookie.setMaxAge(maxAgeSeconds);
         response.addCookie(cookie);
         response.setHeader(HttpHeaders.SET_COOKIE, buildRefreshCookieHeader(token, maxAgeSeconds, secure));
@@ -136,20 +123,20 @@ public class AuthController {
 
     private void clearRefreshCookie(HttpServletRequest request, HttpServletResponse response) {
         boolean secure = shouldUseSecureCookie(request);
-        Cookie cookie = new Cookie(refreshTokenName, null);
+        Cookie cookie = new Cookie(refreshTokenProperties.getName(), null);
         cookie.setHttpOnly(true);
         cookie.setSecure(secure);
-        cookie.setPath(refreshTokenPath);
+        cookie.setPath(refreshTokenProperties.getPath());
         cookie.setMaxAge(0);
         response.addCookie(cookie);
         response.setHeader(HttpHeaders.SET_COOKIE, buildRefreshCookieHeader("", 0, secure));
     }
 
     private String buildRefreshCookieHeader(String token, int maxAgeSeconds, boolean secure) {
-        return ResponseCookie.from(refreshTokenName, token)
+        return ResponseCookie.from(refreshTokenProperties.getName(), token)
                 .httpOnly(true)
                 .secure(secure)
-                .path(refreshTokenPath)
+                .path(refreshTokenProperties.getPath())
                 .maxAge(Duration.ofSeconds(maxAgeSeconds))
                 .sameSite(resolveSameSite())
                 .build()
@@ -157,20 +144,21 @@ public class AuthController {
     }
 
     private String resolveSameSite() {
-        if ("Strict".equalsIgnoreCase(refreshTokenSameSite)) {
+        String sameSite = refreshTokenProperties.getSameSite();
+        if ("Strict".equalsIgnoreCase(sameSite)) {
             return "Strict";
         }
-        if ("Lax".equalsIgnoreCase(refreshTokenSameSite)) {
+        if ("Lax".equalsIgnoreCase(sameSite)) {
             return "Lax";
         }
-        if ("None".equalsIgnoreCase(refreshTokenSameSite)) {
+        if ("None".equalsIgnoreCase(sameSite)) {
             return "None";
         }
-        throw com.example.rural_education_platform.exception.AppException.internal("app.refresh-token.same-site must be Strict, Lax or None");
+        throw AppException.internal("app.refresh-token.same-site must be Strict, Lax or None");
     }
 
     private boolean shouldUseSecureCookie(HttpServletRequest request) {
-        if (!refreshTokenSecure || request == null) {
+        if (!refreshTokenProperties.isSecure() || request == null) {
             return false;
         }
         if (!isHttpsRequest(request)) {

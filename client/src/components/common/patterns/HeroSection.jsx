@@ -3,6 +3,7 @@ import styles from './common-patterns.module.css';
 
 const HeroSection = ({
     badge,
+    badgeAlign = 'inherit',
     title,
     description,
     actions,
@@ -18,6 +19,7 @@ const HeroSection = ({
                         title={title}
                         subtitle={description}
                         eyebrow={badge}
+                        eyebrowAlign={badgeAlign}
                         centered={centered}
                     />
                     {actions ? (

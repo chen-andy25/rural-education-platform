@@ -161,7 +161,7 @@
 }
 
 .userName {
-    font-size: 14px;
+    font-size: 0.875rem;
     color: var(--text-secondary) !important;
     font-weight: 500;
 }

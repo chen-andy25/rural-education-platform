@@ -8,6 +8,7 @@ import com.example.rural_education_platform.entity.Parent;
 import com.example.rural_education_platform.entity.Student;
 import com.example.rural_education_platform.entity.Teacher;
 import com.example.rural_education_platform.exception.AppException;
+import com.example.rural_education_platform.exception.ErrorCode;
 import com.example.rural_education_platform.mapper.ParentMapper;
 import com.example.rural_education_platform.mapper.StudentMapper;
 import com.example.rural_education_platform.mapper.TeacherMapper;
@@ -34,7 +35,7 @@ public abstract class AbstractRoleAwareService<M extends BaseMapper<T>, T> exten
         if (principal instanceof UserContextDTO userContextDTO && userContextDTO.getUserId() != null) {
             return userContextDTO;
         }
-        throw AppException.unauthorized("Authentication required", "AUTH_REQUIRED");
+        throw AppException.unauthorized("Authentication required", ErrorCode.AUTH_REQUIRED);
     }
 
     protected Teacher requireTeacher() {

@@ -15,6 +15,36 @@
     line-height: 1.75;
 }
 
+.caseCard {
+    height: 100%;
+    display: grid;
+    align-content: flex-start;
+    gap: 10px;
+}
+
+.caseMeta {
+    color: var(--text-muted) !important;
+    font-size: 0.8125rem;
+}
+
+.caseBlock {
+    display: grid;
+    gap: 4px;
+}
+
+.caseLabel {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #7a6e5d;
+    letter-spacing: 0.02em;
+}
+
+.caseText {
+    color: var(--text-primary) !important;
+    font-size: 0.875rem;
+    line-height: 1.7;
+}
+
 .contactCard {
     display: grid;
     gap: var(--space-4);

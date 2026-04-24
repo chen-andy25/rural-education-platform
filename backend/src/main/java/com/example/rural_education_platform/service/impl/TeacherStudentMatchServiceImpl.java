@@ -1,5 +1,6 @@
 package com.example.rural_education_platform.service.impl;
 
+import com.example.rural_education_platform.assembler.RoleDTOAssembler;
 import cn.hutool.core.bean.BeanUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
@@ -17,14 +18,11 @@ import com.example.rural_education_platform.entity.Parent;
 import com.example.rural_education_platform.entity.Student;
 import com.example.rural_education_platform.entity.Teacher;
 import com.example.rural_education_platform.entity.TeacherStudentMatch;
-import com.example.rural_education_platform.entity.User;
 import com.example.rural_education_platform.exception.AppException;
 import com.example.rural_education_platform.mapper.AIRecommendationMapper;
-import com.example.rural_education_platform.mapper.ParentMapper;
 import com.example.rural_education_platform.mapper.StudentMapper;
 import com.example.rural_education_platform.mapper.TeacherMapper;
 import com.example.rural_education_platform.mapper.TeacherStudentMatchMapper;
-import com.example.rural_education_platform.mapper.UserMapper;
 import com.example.rural_education_platform.service.AIRecommendationService;
 import com.example.rural_education_platform.service.DashboardRefreshService;
 import com.example.rural_education_platform.service.TeacherStudentMatchService;
@@ -43,7 +41,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
@@ -52,18 +49,18 @@ public class TeacherStudentMatchServiceImpl extends AbstractRoleAwareService<Tea
         implements TeacherStudentMatchService {
 
     private static final List<String> MATCH_REFRESH_SCOPES = List.of("dashboard", "matches", "ai");
+    private static final String ENABLED_USER_IDS_SQL = "SELECT id FROM users WHERE is_enabled = 1";
 
     private final TeacherStudentMatchMapper teacherStudentMatchMapper;
     private final TeacherMapper teacherMapper;
     private final StudentMapper studentMapper;
-    private final UserMapper userMapper;
     private final AIRecommendationMapper aiRecommendationMapper;
-    private final ParentMapper parentMapper;
     private final DashboardRefreshService dashboardRefreshService;
     private final AIRecommendationService aiRecommendationService;
+    private final RoleDTOAssembler roleDTOAssembler;
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public Result getAIRecommendations() {
         return switch (currentRole()) {
             case "student" -> {
@@ -92,8 +89,10 @@ public class TeacherStudentMatchServiceImpl extends AbstractRoleAwareService<Tea
                         .map(TeacherStudentMatch::getTeacherId)
                         .collect(Collectors.toSet());
 
-                List<Teacher> teachers = teacherMapper.selectList(new QueryWrapper<>());
-                List<TeacherDTO> candidates = assembleTeacherDTOs(teachers).stream()
+                List<Teacher> teachers = teacherMapper.selectList(
+                        new LambdaQueryWrapper<Teacher>()
+                                .inSql(Teacher::getUserId, ENABLED_USER_IDS_SQL));
+                List<TeacherDTO> candidates = roleDTOAssembler.assembleTeacherDTOs(teachers).stream()
                         .filter(dto -> dto.getId() == null || !activeTeacherIds.contains(dto.getId()))
                         .filter(dto -> {
                             if (!StringUtils.hasText(keyword)) {
@@ -118,8 +117,10 @@ public class TeacherStudentMatchServiceImpl extends AbstractRoleAwareService<Tea
                         .map(TeacherStudentMatch::getStudentId)
                         .collect(Collectors.toSet());
 
-                List<Student> students = studentMapper.selectList(new QueryWrapper<>());
-                List<StudentDTO> candidates = assembleStudentDTOs(students).stream()
+                List<Student> students = studentMapper.selectList(
+                        new LambdaQueryWrapper<Student>()
+                                .inSql(Student::getUserId, ENABLED_USER_IDS_SQL));
+                List<StudentDTO> candidates = roleDTOAssembler.assembleStudentDTOs(students).stream()
                         .filter(dto -> dto.getId() == null || !activeStudentIds.contains(dto.getId()))
                         .filter(dto -> {
                             if (!StringUtils.hasText(keyword)) {
@@ -184,7 +185,7 @@ public class TeacherStudentMatchServiceImpl extends AbstractRoleAwareService<Tea
                     throw AppException.badRequest("教师 ID 不能为空");
                 }
                 Teacher teacher = teacherMapper.selectById(createMatchDTO.getTeacherId());
-                if (teacher == null || !isEnabledUser(teacher.getUserId())) {
+                if (teacher == null || !roleDTOAssembler.isEnabledUser(teacher.getUserId())) {
                     throw AppException.notFound("教师不存在");
                 }
                 if (hasActiveMatch(teacher.getId(), student.getId())) {
@@ -204,7 +205,7 @@ public class TeacherStudentMatchServiceImpl extends AbstractRoleAwareService<Tea
                     throw AppException.badRequest("学生 ID 不能为空");
                 }
                 Student student = studentMapper.selectById(createMatchDTO.getStudentId());
-                if (student == null || !isEnabledUser(student.getUserId())) {
+                if (student == null || !roleDTOAssembler.isEnabledUser(student.getUserId())) {
                     throw AppException.notFound("学生不存在");
                 }
                 if (hasActiveMatch(teacher.getId(), student.getId())) {
@@ -354,16 +355,8 @@ public class TeacherStudentMatchServiceImpl extends AbstractRoleAwareService<Tea
                 .map(AIRecommendation::getRecommendedTeacherId)
                 .filter(java.util.Objects::nonNull)
                 .collect(Collectors.toSet());
-        Map<Integer, StudentDTO> studentDTOById = assembleStudentDTOs(
-                studentIds.isEmpty() ? List.of() : studentMapper.selectBatchIds(studentIds))
-                .stream()
-                .filter(dto -> dto.getId() != null)
-                .collect(Collectors.toMap(StudentDTO::getId, Function.identity(), (a, b) -> a));
-        Map<Integer, TeacherDTO> teacherDTOById = assembleTeacherDTOs(
-                teacherIds.isEmpty() ? List.of() : teacherMapper.selectBatchIds(teacherIds))
-                .stream()
-                .filter(dto -> dto.getId() != null)
-                .collect(Collectors.toMap(TeacherDTO::getId, Function.identity(), (a, b) -> a));
+        Map<Integer, StudentDTO> studentDTOById = roleDTOAssembler.buildStudentDTOMap(studentIds);
+        Map<Integer, TeacherDTO> teacherDTOById = roleDTOAssembler.buildTeacherDTOMap(teacherIds);
 
         List<AIRecommendationVO> results = new ArrayList<>(recommendations.size());
         for (AIRecommendation recommendation : recommendations) {
@@ -421,14 +414,8 @@ public class TeacherStudentMatchServiceImpl extends AbstractRoleAwareService<Tea
         }
         Set<Integer> teacherIds = matches.stream().map(TeacherStudentMatch::getTeacherId).collect(Collectors.toSet());
         Set<Integer> studentIds = matches.stream().map(TeacherStudentMatch::getStudentId).collect(Collectors.toSet());
-        Map<Integer, TeacherDTO> teacherDTOById = assembleTeacherDTOs(teacherMapper.selectBatchIds(teacherIds))
-                .stream()
-                .filter(dto -> dto.getId() != null)
-                .collect(Collectors.toMap(TeacherDTO::getId, Function.identity(), (a, b) -> a));
-        Map<Integer, StudentDTO> studentDTOById = assembleStudentDTOs(studentMapper.selectBatchIds(studentIds))
-                .stream()
-                .filter(dto -> dto.getId() != null)
-                .collect(Collectors.toMap(StudentDTO::getId, Function.identity(), (a, b) -> a));
+        Map<Integer, TeacherDTO> teacherDTOById = roleDTOAssembler.buildTeacherDTOMap(teacherIds);
+        Map<Integer, StudentDTO> studentDTOById = roleDTOAssembler.buildStudentDTOMap(studentIds);
 
         List<MatchDTO> result = new ArrayList<>(matches.size());
         for (TeacherStudentMatch match : matches) {
@@ -479,84 +466,6 @@ public class TeacherStudentMatchServiceImpl extends AbstractRoleAwareService<Tea
                 && !Boolean.TRUE.equals(match.getParentConfirm());
     }
 
-    private List<TeacherDTO> assembleTeacherDTOs(List<Teacher> teachers) {
-        if (teachers == null || teachers.isEmpty()) {
-            return List.of();
-        }
-        Set<Integer> userIds = teachers.stream().map(Teacher::getUserId).collect(Collectors.toSet());
-        Map<Integer, User> enabledUserById = userMapper.selectBatchIds(userIds).stream()
-                .filter(u -> Boolean.TRUE.equals(u.getIsEnabled()))
-                .collect(Collectors.toMap(User::getId, Function.identity()));
-
-        List<TeacherDTO> result = new ArrayList<>(teachers.size());
-        for (Teacher teacher : teachers) {
-            User user = enabledUserById.get(teacher.getUserId());
-            if (user == null) {
-                continue;
-            }
-            TeacherDTO dto = new TeacherDTO();
-            BeanUtil.copyProperties(teacher, dto);
-            UserDTO userDTO = new UserDTO();
-            BeanUtil.copyProperties(user, userDTO);
-            dto.setUser(userDTO);
-            result.add(dto);
-        }
-        return result;
-    }
-
-    private List<StudentDTO> assembleStudentDTOs(List<Student> students) {
-        if (students == null || students.isEmpty()) {
-            return List.of();
-        }
-        Set<Integer> userIds = students.stream().map(Student::getUserId).collect(Collectors.toSet());
-        Set<Integer> guardianIds = students.stream()
-                .map(Student::getGuardianId)
-                .filter(java.util.Objects::nonNull)
-                .collect(Collectors.toSet());
-        Map<Integer, User> enabledUserById = userMapper.selectBatchIds(userIds).stream()
-                .filter(u -> Boolean.TRUE.equals(u.getIsEnabled()))
-                .collect(Collectors.toMap(User::getId, Function.identity()));
-        Map<Integer, Parent> parentById = guardianIds.isEmpty()
-                ? Map.of()
-                : parentMapper.selectBatchIds(guardianIds).stream()
-                    .collect(Collectors.toMap(Parent::getId, Function.identity()));
-        Set<Integer> guardianUserIds = parentById.values().stream()
-                .map(Parent::getUserId)
-                .collect(Collectors.toSet());
-        Map<Integer, User> guardianUserById = guardianUserIds.isEmpty()
-                ? Map.of()
-                : userMapper.selectBatchIds(guardianUserIds).stream()
-                    .filter(u -> Boolean.TRUE.equals(u.getIsEnabled()))
-                    .collect(Collectors.toMap(User::getId, Function.identity()));
-
-        List<StudentDTO> result = new ArrayList<>(students.size());
-        for (Student student : students) {
-            User user = enabledUserById.get(student.getUserId());
-            if (user == null) {
-                continue;
-            }
-            StudentDTO dto = new StudentDTO();
-            BeanUtil.copyProperties(student, dto);
-            UserDTO userDTO = new UserDTO();
-            BeanUtil.copyProperties(user, userDTO);
-            dto.setUser(userDTO);
-
-            if (student.getGuardianId() != null) {
-                Parent parent = parentById.get(student.getGuardianId());
-                if (parent != null) {
-                    User guardianUser = guardianUserById.get(parent.getUserId());
-                    if (guardianUser != null) {
-                        UserDTO guardianDTO = new UserDTO();
-                        BeanUtil.copyProperties(guardianUser, guardianDTO);
-                        dto.setGuardian(guardianDTO);
-                    }
-                }
-            }
-            result.add(dto);
-        }
-        return result;
-    }
-
     private boolean isApproved(UpdateMatchStatusDTO updateMatchStatusDTO) {
         if (updateMatchStatusDTO == null) {
             return true;
@@ -573,11 +482,6 @@ public class TeacherStudentMatchServiceImpl extends AbstractRoleAwareService<Tea
 
     private boolean requiresParentApproval(Student student) {
         return student != null && student.getGuardianId() != null;
-    }
-
-    private boolean isEnabledUser(Integer userId) {
-        User user = userMapper.selectById(userId);
-        return user != null && Boolean.TRUE.equals(user.getIsEnabled());
     }
 
     private boolean matchesKeyword(String keyword, String... fields) {

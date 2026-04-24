@@ -241,3 +241,44 @@ a:hover {
     margin: 0 !important;
     display: inline-block !important;
 }
+
+/* ── Typography utilities ── */
+.text-heading-xl {
+    font-family: var(--font-heading);
+    font-weight: 700;
+    font-size: clamp(1.8rem, 3.5vw, 2.8rem);
+    letter-spacing: -0.02em;
+}
+
+.text-heading-lg {
+    font-family: var(--font-heading);
+    font-weight: 700;
+    font-size: clamp(1.4rem, 2.5vw, 2rem);
+    letter-spacing: -0.02em;
+}
+
+.text-heading-md {
+    font-family: var(--font-heading);
+    font-weight: 600;
+    font-size: 1.125rem;
+    letter-spacing: -0.01em;
+}
+
+.text-heading-sm {
+    font-family: var(--font-heading);
+    font-weight: 600;
+    font-size: 0.9375rem;
+}
+
+.text-body {
+    font-family: var(--font-body);
+    font-weight: 400;
+    font-size: 0.875rem;
+}
+
+.text-caption {
+    font-family: var(--font-body);
+    font-weight: 400;
+    font-size: 0.8125rem;
+    color: var(--text-muted);
+}

@@ -19,6 +19,7 @@ const AdminAIConfigPage = () => {
     const [form] = Form.useForm();
     const [rows, setRows] = useState([]);
     const [config, setConfig] = useState(null);
+    const [apiKeyInput, setApiKeyInput] = useState('');
     const [tableLoading, setTableLoading] = useState(false);
     const [configLoading, setConfigLoading] = useState(false);
     const [submitting, setSubmitting] = useState(false);
@@ -33,8 +34,7 @@ const AdminAIConfigPage = () => {
             form.setFieldsValue({
                 enabled: Boolean(nextConfig.enabled),
                 api_url: nextConfig.api_url || '',
-                model: nextConfig.model || '',
-                api_key: ''
+                model: nextConfig.model || ''
             });
         } catch (error) {
             message.error(error?.response?.data?.message || 'AI 配置加载失败');
@@ -78,17 +78,28 @@ const AdminAIConfigPage = () => {
     });
 
     const onSubmit = useCallback(async (values) => {
+        const trimmedApiKey = apiKeyInput.trim();
+        if (values.enabled && !config?.has_api_key && !trimmedApiKey) {
+            message.error('启用 AI 前请先输入有效 API Key');
+            return;
+        }
+
+        const payload = {
+            ...values,
+            api_key: trimmedApiKey
+        };
         setSubmitting(true);
         try {
-            await api.put('/admin/ai/config', values);
+            await api.put('/admin/ai/config', payload);
             message.success('AI 配置已更新');
+            setApiKeyInput('');
             await fetchConfig();
         } catch (error) {
             message.error(error?.response?.data?.message || 'AI 配置更新失败');
         } finally {
             setSubmitting(false);
         }
-    }, [fetchConfig]);
+    }, [apiKeyInput, config?.has_api_key, fetchConfig]);
 
     const averageScore = useMemo(
         () => rows.length ? rows.reduce((sum, item) => sum + Number(item.match_score || 0), 0) / rows.length : 0,
@@ -120,17 +131,20 @@ const AdminAIConfigPage = () => {
                         <Select options={ENABLE_OPTIONS} loading={configLoading} />
                     </Form.Item>
                     <Form.Item name="api_url" label="API 地址" rules={[{ required: true, message: '请输入 API 地址' }]}>
-                        <Input placeholder="https://api-inference.modelscope.cn/v1" />
+                        <Input placeholder="https://dashscope.aliyuncs.com/compatible-mode/v1" />
                     </Form.Item>
                     <Form.Item name="model" label="模型名称" rules={[{ required: true, message: '请输入模型名称' }]}>
-                        <Input placeholder="例如：Qwen/Qwen3-32B" />
+                        <Input placeholder="例如：qwen-plus" />
                     </Form.Item>
                     <Form.Item
-                        name="api_key"
                         label="API Key"
                         extra={config?.has_api_key ? '留空则保留当前密钥' : '首次配置时请输入可用密钥'}
                     >
-                        <Input.Password placeholder={config?.has_api_key ? '留空则保留现有密钥' : '输入新的 API Key'} />
+                        <Input.Password
+                            value={apiKeyInput}
+                            onChange={(event) => setApiKeyInput(event.target.value)}
+                            placeholder={config?.has_api_key ? '留空则保留现有密钥' : '输入新的 API Key'}
+                        />
                     </Form.Item>
                     <Space>
                         <Button type="primary" htmlType="submit" loading={submitting}>保存配置</Button>

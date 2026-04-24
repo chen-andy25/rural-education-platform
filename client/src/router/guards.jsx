@@ -3,9 +3,19 @@ import { useUserStore } from '../store/userStore';
 
 export const RequireAuth = ({ children }) => {
     const location = useLocation();
+    const authResolved = useUserStore((state) => state.authResolved);
     const accessToken = useUserStore((state) => state.accessToken);
+    const user = useUserStore((state) => state.user);
+
+    if (!authResolved) {
+        return null;
+    }
 
     if (!accessToken) {
+        return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+    }
+
+    if (!user) {
         return <Navigate to="/login" replace state={{ from: location.pathname }} />;
     }
 
@@ -13,9 +23,10 @@ export const RequireAuth = ({ children }) => {
 };
 
 export const RoleGuard = ({ roles, children }) => {
+    const authResolved = useUserStore((state) => state.authResolved);
     const user = useUserStore((state) => state.user);
 
-    if (!user) {
+    if (!authResolved || !user) {
         return <Navigate to="/login" replace />;
     }
 

@@ -74,14 +74,12 @@ const HomePage = () => {
         <div className={styles.page}>
             <HeroSection
                 badge={<OrganicBadge>🌾 乡村教育数字化助学平台</OrganicBadge>}
-                title={(
-                    <>
-                        让每一个乡村孩子
-                        <br />
-                        都能获得优质教育
-                    </>
+                title={<span className={styles.heroTitleInline}>让每一个乡村孩子都能获得优质教育</span>}
+                description={(
+                    <span className={styles.heroDescriptionInline}>
+                        连接学生、教师、家长与管理员，通过 AI 智能匹配与多方协同，提供学业辅导、资源共享与心理支持的一体化平台。
+                    </span>
                 )}
-                description="连接学生、教师、家长与管理员，通过 AI 智能匹配与多方协同，提供学业辅导、资源共享与心理支持的一体化平台。"
                 actions={(
                     <Space size={16} wrap className={styles.heroActions}>
                         <Link to="/login">

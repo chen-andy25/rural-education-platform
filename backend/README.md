@@ -75,9 +75,17 @@ com.example.rural_education_platform/
 | `JWT_SECRET` | _(需更换)_ | JWT 密钥（≥32字符） |
 | `CORS_ORIGIN` | `http://localhost:5173` | 允许的前端源 |
 | `APP_UPLOAD_DIR` | `uploads` | 文件上传目录 |
-| `AI_ENABLED` | `false` | 是否启用 AI 能力 |
+| `AI_ENABLED` | `true` | 是否启用 AI 能力 |
 
 完整配置见 `src/main/resources/application.yml`。
+
+本地交付时也可以直接使用：
+
+```powershell
+.\start-local.ps1 -DbPassword "8908"
+```
+
+如果接收方机器的 MySQL 密码不同，只需要改 `-DbPassword`，不必手动再拼一串环境变量。
 
 ## 常用命令
 
@@ -90,6 +98,9 @@ com.example.rural_education_platform/
 
 # 启动服务
 .\mvnw.cmd spring-boot:run
+
+# 用本地交付脚本启动
+.\start-local.ps1 -DbPassword "8908"
 
 # 打包
 .\mvnw.cmd package -DskipTests

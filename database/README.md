@@ -6,6 +6,10 @@
 - `students.guardian_id` references `parents.id`, not `users.id`.
 - `psychological_assessments.assessor_id` should store `users.id`.
 - `resource_shares.shared_by` should store `users.id`.
+- Added performance indexes for hot paths:
+  - `messages(receiver_id, created_at)` as `idx_messages_receiver_created`
+  - `ai_recommendations(recommended_teacher_id)` as `idx_ai_teacher`
+  - `teacher_student_matches(student_id, status)` as `idx_matches_student_status`
 
 ## Migration Guidance
 

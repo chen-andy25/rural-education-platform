@@ -1,5 +1,6 @@
 package com.example.rural_education_platform.service.impl;
 
+import com.example.rural_education_platform.assembler.RoleDTOAssembler;
 import cn.hutool.core.bean.BeanUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
@@ -8,22 +9,20 @@ import com.example.rural_education_platform.constant.MatchStatusConstants;
 import com.example.rural_education_platform.dto.Result;
 import com.example.rural_education_platform.dto.StudentDTO;
 import com.example.rural_education_platform.dto.TeacherDTO;
-import com.example.rural_education_platform.dto.UserDTO;
 import com.example.rural_education_platform.entity.AIRecommendation;
 import com.example.rural_education_platform.entity.Student;
 import com.example.rural_education_platform.entity.Teacher;
 import com.example.rural_education_platform.entity.TeacherStudentMatch;
-import com.example.rural_education_platform.entity.User;
 import com.example.rural_education_platform.mapper.AIRecommendationMapper;
 import com.example.rural_education_platform.mapper.StudentMapper;
 import com.example.rural_education_platform.mapper.TeacherMapper;
 import com.example.rural_education_platform.mapper.TeacherStudentMatchMapper;
-import com.example.rural_education_platform.mapper.UserMapper;
 import com.example.rural_education_platform.service.AICompletionService;
 import com.example.rural_education_platform.service.AIRecommendationService;
 import com.example.rural_education_platform.service.DashboardRefreshService;
 import com.example.rural_education_platform.vo.AIRecommendationVO;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -37,24 +36,30 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class AIRecommendationServiceImpl extends ServiceImpl<AIRecommendationMapper, AIRecommendation> implements AIRecommendationService {
 
     private static final int MAX_RECOMMENDATIONS = 3;
+    private static final int AI_CANDIDATE_POOL_SIZE = 8;
+    private static final double HEURISTIC_MATCH_THRESHOLD = 45;
     private static final List<String> AI_REFRESH_SCOPES = List.of("dashboard", "ai");
+    private static final String ENABLED_USER_IDS_SQL = "SELECT id FROM users WHERE is_enabled = 1";
 
     private final AIRecommendationMapper aiRecommendationMapper;
     private final StudentMapper studentMapper;
     private final TeacherMapper teacherMapper;
-    private final UserMapper userMapper;
     private final TeacherStudentMatchMapper teacherStudentMatchMapper;
     private final AICompletionService aiCompletionService;
     private final DashboardRefreshService dashboardRefreshService;
+    private final RoleDTOAssembler roleDTOAssembler;
 
     @Override
     @Transactional(readOnly = true)
@@ -97,14 +102,24 @@ public class AIRecommendationServiceImpl extends ServiceImpl<AIRecommendationMap
                 .map(TeacherStudentMatch::getTeacherId)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
 
-        return teacherMapper.selectList(new QueryWrapper<>()).stream()
+        List<ScoredTeacher> heuristicCandidates = teacherMapper.selectList(
+                        new LambdaQueryWrapper<Teacher>()
+                                .inSql(Teacher::getUserId, ENABLED_USER_IDS_SQL))
+                .stream()
                 .filter(teacher -> teacher.getId() != null && !activeTeacherIds.contains(teacher.getId()))
-                .filter(teacher -> isEnabledUser(teacher.getUserId()))
-                .map(teacher -> new ScoredTeacher(teacher, scoreStudentTeacherPair(student, teacher)))
-                .filter(scored -> scored.score() >= 45)
+                .map(teacher -> new ScoredTeacher(teacher, scoreStudentTeacherPair(student, teacher), null))
                 .sorted(Comparator
                         .comparingDouble(ScoredTeacher::score).reversed()
                         .thenComparing(scored -> scored.teacher().getRating(), Comparator.nullsLast(Comparator.reverseOrder())))
+                .toList();
+
+        Optional<List<ScoredTeacher>> aiRanked = rankTeachersForStudentWithAI(student, heuristicCandidates);
+        if (aiRanked.isPresent()) {
+            return aiRanked.get();
+        }
+
+        return heuristicCandidates.stream()
+                .filter(scored -> scored.score() >= HEURISTIC_MATCH_THRESHOLD)
                 .limit(MAX_RECOMMENDATIONS)
                 .toList();
     }
@@ -118,16 +133,180 @@ public class AIRecommendationServiceImpl extends ServiceImpl<AIRecommendationMap
                 .map(TeacherStudentMatch::getStudentId)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
 
-        return studentMapper.selectList(new QueryWrapper<>()).stream()
+        List<ScoredStudent> heuristicCandidates = studentMapper.selectList(
+                        new LambdaQueryWrapper<Student>()
+                                .inSql(Student::getUserId, ENABLED_USER_IDS_SQL))
+                .stream()
                 .filter(student -> student.getId() != null && !activeStudentIds.contains(student.getId()))
-                .filter(student -> isEnabledUser(student.getUserId()))
-                .map(student -> new ScoredStudent(student, scoreStudentTeacherPair(student, teacher)))
-                .filter(scored -> scored.score() >= 45)
+                .map(student -> new ScoredStudent(student, scoreStudentTeacherPair(student, teacher), null))
                 .sorted(Comparator
                         .comparingDouble(ScoredStudent::score).reversed()
                         .thenComparing(scored -> scored.student().getGrade(), Comparator.nullsLast(String::compareTo)))
+                .toList();
+
+        Optional<List<ScoredStudent>> aiRanked = rankStudentsForTeacherWithAI(teacher, heuristicCandidates);
+        if (aiRanked.isPresent()) {
+            return aiRanked.get();
+        }
+
+        return heuristicCandidates.stream()
+                .filter(scored -> scored.score() >= HEURISTIC_MATCH_THRESHOLD)
                 .limit(MAX_RECOMMENDATIONS)
                 .toList();
+    }
+
+    private Optional<List<ScoredTeacher>> rankTeachersForStudentWithAI(Student student, List<ScoredTeacher> heuristicCandidates) {
+        if (student == null
+                || student.getId() == null
+                || heuristicCandidates == null
+                || heuristicCandidates.isEmpty()
+                || !aiCompletionService.isEnabled()) {
+            return Optional.empty();
+        }
+
+        List<ScoredTeacher> candidatePool = heuristicCandidates.stream()
+                .limit(AI_CANDIDATE_POOL_SIZE)
+                .toList();
+        Map<Integer, TeacherDTO> teacherById = roleDTOAssembler.buildTeacherDTOMap(candidateTeacherIds(candidatePool));
+        StudentDTO studentDTO = roleDTOAssembler.buildStudentDTOMap(Set.of(student.getId())).get(student.getId());
+        if (studentDTO == null || teacherById.isEmpty()) {
+            return Optional.empty();
+        }
+
+        List<TeacherDTO> teacherCandidates = candidatePool.stream()
+                .map(scored -> teacherById.get(scored.teacher().getId()))
+                .filter(Objects::nonNull)
+                .toList();
+        if (teacherCandidates.isEmpty()) {
+            return Optional.empty();
+        }
+
+        try {
+            Map<Integer, ScoredTeacher> candidateById = candidatePool.stream()
+                    .collect(Collectors.toMap(
+                            scored -> scored.teacher().getId(),
+                            Function.identity(),
+                            (left, right) -> left,
+                            LinkedHashMap::new));
+
+            List<ScoredTeacher> aiRanked = aiCompletionService
+                    .recommendTeachersForStudent(studentDTO, teacherCandidates, MAX_RECOMMENDATIONS)
+                    .stream()
+                    .map(choice -> toAIRankedTeacher(choice, candidateById))
+                    .filter(Objects::nonNull)
+                    .toList();
+            if (aiRanked.isEmpty()) {
+                return Optional.empty();
+            }
+            return Optional.of(aiRanked);
+        } catch (Exception exception) {
+            log.warn(
+                    "AI teacher recommendation fallback used, studentId={}, message={}",
+                    student.getId(),
+                    exception.getMessage());
+            return Optional.empty();
+        }
+    }
+
+    private Optional<List<ScoredStudent>> rankStudentsForTeacherWithAI(Teacher teacher, List<ScoredStudent> heuristicCandidates) {
+        if (teacher == null
+                || teacher.getId() == null
+                || heuristicCandidates == null
+                || heuristicCandidates.isEmpty()
+                || !aiCompletionService.isEnabled()) {
+            return Optional.empty();
+        }
+
+        List<ScoredStudent> candidatePool = heuristicCandidates.stream()
+                .limit(AI_CANDIDATE_POOL_SIZE)
+                .toList();
+        Map<Integer, StudentDTO> studentById = roleDTOAssembler.buildStudentDTOMap(candidateStudentIds(candidatePool));
+        TeacherDTO teacherDTO = roleDTOAssembler.buildTeacherDTOMap(Set.of(teacher.getId())).get(teacher.getId());
+        if (teacherDTO == null || studentById.isEmpty()) {
+            return Optional.empty();
+        }
+
+        List<StudentDTO> studentCandidates = candidatePool.stream()
+                .map(scored -> studentById.get(scored.student().getId()))
+                .filter(Objects::nonNull)
+                .toList();
+        if (studentCandidates.isEmpty()) {
+            return Optional.empty();
+        }
+
+        try {
+            Map<Integer, ScoredStudent> candidateById = candidatePool.stream()
+                    .collect(Collectors.toMap(
+                            scored -> scored.student().getId(),
+                            Function.identity(),
+                            (left, right) -> left,
+                            LinkedHashMap::new));
+
+            List<ScoredStudent> aiRanked = aiCompletionService
+                    .recommendStudentsForTeacher(teacherDTO, studentCandidates, MAX_RECOMMENDATIONS)
+                    .stream()
+                    .map(choice -> toAIRankedStudent(choice, candidateById))
+                    .filter(Objects::nonNull)
+                    .toList();
+            if (aiRanked.isEmpty()) {
+                return Optional.empty();
+            }
+            return Optional.of(aiRanked);
+        } catch (Exception exception) {
+            log.warn(
+                    "AI student recommendation fallback used, teacherId={}, message={}",
+                    teacher.getId(),
+                    exception.getMessage());
+            return Optional.empty();
+        }
+    }
+
+    private Set<Integer> candidateTeacherIds(List<ScoredTeacher> candidatePool) {
+        return candidatePool.stream()
+                .map(scored -> scored.teacher().getId())
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+    }
+
+    private Set<Integer> candidateStudentIds(List<ScoredStudent> candidatePool) {
+        return candidatePool.stream()
+                .map(scored -> scored.student().getId())
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+    }
+
+    private ScoredTeacher toAIRankedTeacher(
+            AICompletionService.RecommendationChoice choice,
+            Map<Integer, ScoredTeacher> candidateById
+    ) {
+        if (choice == null || choice.candidateId() == null) {
+            return null;
+        }
+        ScoredTeacher candidate = candidateById.get(choice.candidateId());
+        if (candidate == null) {
+            return null;
+        }
+        return new ScoredTeacher(
+                candidate.teacher(),
+                normalizeScore(choice.matchScore(), candidate.score()),
+                normalizeReason(choice.reason()));
+    }
+
+    private ScoredStudent toAIRankedStudent(
+            AICompletionService.RecommendationChoice choice,
+            Map<Integer, ScoredStudent> candidateById
+    ) {
+        if (choice == null || choice.candidateId() == null) {
+            return null;
+        }
+        ScoredStudent candidate = candidateById.get(choice.candidateId());
+        if (candidate == null) {
+            return null;
+        }
+        return new ScoredStudent(
+                candidate.student(),
+                normalizeScore(choice.matchScore(), candidate.score()),
+                normalizeReason(choice.reason()));
     }
 
     private List<AIRecommendation> syncStudentRecommendations(Student student, List<ScoredTeacher> rankedTeachers) {
@@ -152,7 +331,7 @@ public class AIRecommendationServiceImpl extends ServiceImpl<AIRecommendationMap
             recommendation.setStudentId(student.getId());
             recommendation.setRecommendedTeacherId(teacher.getId());
             recommendation.setMatchScore(scoredTeacher.score());
-            recommendation.setReason(aiCompletionService.generateRecommendationReason(student, teacher, scoredTeacher.score()));
+            recommendation.setReason(resolveRecommendationReason(student, teacher, scoredTeacher.score(), scoredTeacher.reason()));
             recommendation.setCreatedAt(new Date());
 
             if (recommendation.getId() == null) {
@@ -190,7 +369,7 @@ public class AIRecommendationServiceImpl extends ServiceImpl<AIRecommendationMap
             recommendation.setStudentId(student.getId());
             recommendation.setRecommendedTeacherId(teacher.getId());
             recommendation.setMatchScore(scoredStudent.score());
-            recommendation.setReason(aiCompletionService.generateRecommendationReason(student, teacher, scoredStudent.score()));
+            recommendation.setReason(resolveRecommendationReason(student, teacher, scoredStudent.score(), scoredStudent.reason()));
             recommendation.setCreatedAt(new Date());
 
             if (recommendation.getId() == null) {
@@ -216,6 +395,51 @@ public class AIRecommendationServiceImpl extends ServiceImpl<AIRecommendationMap
                 aiRecommendationMapper.deleteById(recommendation.getId());
             }
         }
+    }
+
+    private String resolveRecommendationReason(Student student, Teacher teacher, double matchScore, String preferredReason) {
+        String normalizedReason = normalizeReason(preferredReason);
+        if (StringUtils.hasText(normalizedReason)) {
+            return normalizedReason;
+        }
+        return buildRecommendationReason(student, teacher, matchScore);
+    }
+
+    private String buildRecommendationReason(Student student, Teacher teacher, double matchScore) {
+        try {
+            return aiCompletionService.generateRecommendationReason(student, teacher, matchScore);
+        } catch (Exception exception) {
+            log.warn(
+                    "Fallback recommendation reason used, studentId={}, teacherId={}, message={}",
+                    student == null ? null : student.getId(),
+                    teacher == null ? null : teacher.getId(),
+                    exception.getMessage());
+            return fallbackRecommendationReason(student, teacher, matchScore);
+        }
+    }
+
+    private String fallbackRecommendationReason(Student student, Teacher teacher, double matchScore) {
+        String subject = StringUtils.hasText(teacher == null ? null : teacher.getSubject())
+                ? teacher.getSubject().trim()
+                : "综合";
+        String grade = StringUtils.hasText(student == null ? null : student.getGrade())
+                ? student.getGrade().trim()
+                : "当前阶段";
+        String reason = "匹配分%.1f，建议由%s教师针对%s学习需求开展辅导。".formatted(matchScore, subject, grade);
+        return reason.length() > 45 ? reason.substring(0, 45) : reason;
+    }
+
+    private double normalizeScore(double preferredScore, double fallbackScore) {
+        double resolved = preferredScore > 0 ? preferredScore : fallbackScore;
+        return Math.max(0, Math.min(100, Math.round(resolved * 10.0) / 10.0));
+    }
+
+    private String normalizeReason(String reason) {
+        if (!StringUtils.hasText(reason)) {
+            return null;
+        }
+        String trimmed = reason.trim();
+        return trimmed.length() > 45 ? trimmed.substring(0, 45) : trimmed;
     }
 
     private double scoreStudentTeacherPair(Student student, Teacher teacher) {
@@ -293,11 +517,6 @@ public class AIRecommendationServiceImpl extends ServiceImpl<AIRecommendationMap
         return List.of(value.replace('，', ',').replace('、', ',').replace('。', ',').split("[,\\s]+"));
     }
 
-    private boolean isEnabledUser(Integer userId) {
-        User user = userMapper.selectById(userId);
-        return user != null && Boolean.TRUE.equals(user.getIsEnabled());
-    }
-
     private String normalizeText(String value) {
         return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
     }
@@ -316,8 +535,8 @@ public class AIRecommendationServiceImpl extends ServiceImpl<AIRecommendationMap
                 .filter(java.util.Objects::nonNull)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
 
-        Map<Integer, StudentDTO> studentById = buildStudentDTOMap(studentIds);
-        Map<Integer, TeacherDTO> teacherById = buildTeacherDTOMap(teacherIds);
+        Map<Integer, StudentDTO> studentById = roleDTOAssembler.buildStudentDTOMap(studentIds);
+        Map<Integer, TeacherDTO> teacherById = roleDTOAssembler.buildTeacherDTOMap(teacherIds);
 
         List<AIRecommendationVO> results = new ArrayList<>(recommendations.size());
         for (AIRecommendation recommendation : recommendations) {
@@ -330,61 +549,9 @@ public class AIRecommendationServiceImpl extends ServiceImpl<AIRecommendationMap
         return results;
     }
 
-    private Map<Integer, StudentDTO> buildStudentDTOMap(Set<Integer> studentIds) {
-        if (studentIds.isEmpty()) {
-            return Map.of();
-        }
-        List<Student> students = studentMapper.selectBatchIds(studentIds);
-        Set<Integer> userIds = students.stream()
-                .map(Student::getUserId)
-                .collect(Collectors.toCollection(LinkedHashSet::new));
-        Map<Integer, User> userById = userMapper.selectBatchIds(userIds).stream()
-                .collect(Collectors.toMap(User::getId, Function.identity(), (left, right) -> left));
-
-        Map<Integer, StudentDTO> studentById = new LinkedHashMap<>();
-        for (Student student : students) {
-            StudentDTO studentDTO = new StudentDTO();
-            BeanUtil.copyProperties(student, studentDTO);
-            User user = userById.get(student.getUserId());
-            if (user != null) {
-                UserDTO userDTO = new UserDTO();
-                BeanUtil.copyProperties(user, userDTO);
-                studentDTO.setUser(userDTO);
-            }
-            studentById.put(student.getId(), studentDTO);
-        }
-        return studentById;
+    private record ScoredTeacher(Teacher teacher, double score, String reason) {
     }
 
-    private Map<Integer, TeacherDTO> buildTeacherDTOMap(Set<Integer> teacherIds) {
-        if (teacherIds.isEmpty()) {
-            return Map.of();
-        }
-        List<Teacher> teachers = teacherMapper.selectBatchIds(teacherIds);
-        Set<Integer> userIds = teachers.stream()
-                .map(Teacher::getUserId)
-                .collect(Collectors.toCollection(LinkedHashSet::new));
-        Map<Integer, User> userById = userMapper.selectBatchIds(userIds).stream()
-                .collect(Collectors.toMap(User::getId, Function.identity(), (left, right) -> left));
-
-        Map<Integer, TeacherDTO> teacherById = new LinkedHashMap<>();
-        for (Teacher teacher : teachers) {
-            TeacherDTO teacherDTO = new TeacherDTO();
-            BeanUtil.copyProperties(teacher, teacherDTO);
-            User user = userById.get(teacher.getUserId());
-            if (user != null) {
-                UserDTO userDTO = new UserDTO();
-                BeanUtil.copyProperties(user, userDTO);
-                teacherDTO.setUser(userDTO);
-            }
-            teacherById.put(teacher.getId(), teacherDTO);
-        }
-        return teacherById;
-    }
-
-    private record ScoredTeacher(Teacher teacher, double score) {
-    }
-
-    private record ScoredStudent(Student student, double score) {
+    private record ScoredStudent(Student student, double score, String reason) {
     }
 }

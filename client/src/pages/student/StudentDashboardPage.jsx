@@ -69,12 +69,57 @@ const StudentDashboardPage = () => {
         { name: '已拒绝', value: matches.filter((m) => m.status === 'rejected').length, color: '#A85448' }
     ].filter((d) => d.value > 0), [matches, pendingMatches, matchedCount]);
 
-    const weeklyTrend = useMemo(() => ([
-        { label: '3月20日', value: 62 },
-        { label: '3月27日', value: 65 },
-        { label: '4月3日', value: 68 },
-        { label: '4月10日', value: 72 }
-    ]), []);
+    const weeklyTrend = useMemo(() => {
+        const parseDate = (value) => new Date(String(value).replace(' ', 'T'));
+        const toDateKey = (date) => `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+        const toLabel = (date) => `${date.getMonth() + 1}/${date.getDate()}`;
+
+        const valuesFallback = [
+            ...progress.map((item) => Number(item?.progress)).filter((value) => Number.isFinite(value)),
+            Number(summary?.average_score)
+        ].filter((value) => Number.isFinite(value));
+        const fallbackValue = valuesFallback.length > 0
+            ? Math.round(valuesFallback.reduce((sum, value) => sum + value, 0) / valuesFallback.length)
+            : 0;
+
+        const progressPoints = (progress || []).map((item) => ({
+            date: parseDate(item?.last_updated || item?.created_at),
+            value: Number(item?.progress)
+        })).filter((item) => Number.isFinite(item.value) && !Number.isNaN(item.date.getTime()));
+
+        const assessmentPoints = (summary?.recent_assessments || []).map((item) => ({
+            date: parseDate(item?.assessment_date || item?.created_at),
+            value: Number(item?.score)
+        })).filter((item) => Number.isFinite(item.value) && !Number.isNaN(item.date.getTime()));
+
+        const allPoints = [...progressPoints, ...assessmentPoints];
+        const now = new Date();
+        now.setHours(0, 0, 0, 0);
+
+        const result = [];
+        for (let index = 3; index >= 0; index -= 1) {
+            const weekStart = new Date(now);
+            weekStart.setDate(now.getDate() - (index * 7));
+            const weekEnd = new Date(weekStart);
+            weekEnd.setDate(weekStart.getDate() + 6);
+            weekEnd.setHours(23, 59, 59, 999);
+
+            const weekValues = allPoints
+                .filter((point) => point.date >= weekStart && point.date <= weekEnd)
+                .map((point) => point.value);
+            const weekAverage = weekValues.length > 0
+                ? Math.round(weekValues.reduce((sum, value) => sum + value, 0) / weekValues.length)
+                : fallbackValue;
+
+            result.push({
+                key: toDateKey(weekStart),
+                label: toLabel(weekStart),
+                value: weekAverage
+            });
+        }
+
+        return result;
+    }, [progress, summary?.average_score, summary?.recent_assessments]);
 
     return (
         <PageScaffold

@@ -16,6 +16,7 @@ import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
@@ -56,6 +57,9 @@ class BackendIntegrationTests {
     @Autowired
     private AuthRefreshTokenService authRefreshTokenService;
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     @SpyBean
     private WebSocketEventService webSocketEventService;
 
@@ -81,6 +85,38 @@ class BackendIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.access_token").isNotEmpty());
+    }
+
+    @Test
+    void refreshEndpointReturnsAuthRefreshMissingWhenCookieAbsent() throws Exception {
+        mockMvc.perform(post("/auth/refresh"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error").value("AUTH_REFRESH_MISSING"));
+    }
+
+    @Test
+    void refreshEndpointReturnsAuthRefreshInvalidForUnknownToken() throws Exception {
+        Cookie fakeRefreshCookie = new Cookie("refresh_token", "invalid-refresh-token");
+        fakeRefreshCookie.setPath("/auth");
+
+        mockMvc.perform(post("/auth/refresh")
+                        .cookie(fakeRefreshCookie))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error").value("AUTH_REFRESH_INVALID"));
+    }
+
+    @Test
+    void refreshEndpointReturnsAuthRefreshExpiredWhenTokenExpired() throws Exception {
+        AuthSession session = login("student1", "123456");
+        jdbcTemplate.update("UPDATE auth_refresh_tokens SET expires_at = DATEADD('DAY', -1, CURRENT_TIMESTAMP), revoked_at = NULL");
+
+        mockMvc.perform(post("/auth/refresh")
+                        .cookie(session.refreshCookie))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error").value("AUTH_REFRESH_EXPIRED"));
     }
 
     @Test
@@ -246,6 +282,24 @@ class BackendIntegrationTests {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.message").value("AI 服务未启用，请先配置本地 AI 环境变量"));
+    }
+
+    @Test
+    void studentAiRecommendationsEndpointCanPersistRecommendations() throws Exception {
+        AuthSession studentSession = login("student1", "123456");
+
+        mockMvc.perform(get("/student/matches/recommendations")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(studentSession.accessToken)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data").isArray());
+
+        Integer recommendationCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM ai_recommendations WHERE student_id = ?",
+                Integer.class,
+                1);
+        assertThat(recommendationCount).isNotNull();
+        assertThat(recommendationCount).isGreaterThan(0);
     }
 
     @Test
@@ -583,6 +637,38 @@ class BackendIntegrationTests {
                 .andExpect(jsonPath("$.data[0].sender_id").value(3))
                 .andExpect(jsonPath("$.data[0].receiver_id").value(2))
                 .andExpect(jsonPath("$.data[0].message").value("老师您好"));
+    }
+
+    @Test
+    void chatTargetsFilterByRoleForTeacherStudentAndParent() throws Exception {
+        AuthSession teacherSession = login("teacher1", "123456");
+        mockMvc.perform(get("/teacher/chats/targets")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(teacherSession.accessToken))
+                        .param("roles", "student,parent"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data[?(@.username=='student1')]").isNotEmpty())
+                .andExpect(jsonPath("$.data[?(@.username=='parent1')]").isNotEmpty())
+                .andExpect(jsonPath("$.data[?(@.username=='admin1')]").isEmpty());
+
+        AuthSession studentSession = login("student1", "123456");
+        mockMvc.perform(get("/student/chat/targets")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(studentSession.accessToken))
+                        .param("roles", "teacher,parent"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data[?(@.username=='teacher1')]").isNotEmpty())
+                .andExpect(jsonPath("$.data[?(@.username=='parent1')]").isNotEmpty())
+                .andExpect(jsonPath("$.data[?(@.username=='admin1')]").isEmpty());
+
+        AuthSession parentSession = login("parent1", "123456");
+        mockMvc.perform(get("/parent/chats/targets")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(parentSession.accessToken))
+                        .param("roles", "teacher"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data[?(@.username=='teacher1')]").isNotEmpty())
+                .andExpect(jsonPath("$.data[?(@.username=='student1')]").isEmpty());
     }
 
     @Test

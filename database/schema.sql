@@ -99,7 +99,8 @@ CREATE TABLE IF NOT EXISTS teacher_student_matches (
   CONSTRAINT fk_matches_teacher FOREIGN KEY (teacher_id) REFERENCES teachers(id) ON DELETE CASCADE,
   CONSTRAINT fk_matches_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE,
   INDEX idx_matches_status (status),
-  INDEX idx_matches_teacher_student (teacher_id, student_id)
+  INDEX idx_matches_teacher_student (teacher_id, student_id),
+  INDEX idx_matches_student_status (student_id, status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS messages (
@@ -113,7 +114,8 @@ CREATE TABLE IF NOT EXISTS messages (
   CONSTRAINT fk_messages_sender FOREIGN KEY (sender_id) REFERENCES users(id) ON DELETE CASCADE,
   CONSTRAINT fk_messages_receiver FOREIGN KEY (receiver_id) REFERENCES users(id) ON DELETE CASCADE,
   INDEX idx_messages_conversation (sender_id, receiver_id, created_at),
-  INDEX idx_messages_receiver_status (receiver_id, status)
+  INDEX idx_messages_receiver_status (receiver_id, status),
+  INDEX idx_messages_receiver_created (receiver_id, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS teaching_resources (
@@ -154,7 +156,8 @@ CREATE TABLE IF NOT EXISTS ai_recommendations (
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_ai_rec_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE,
   CONSTRAINT fk_ai_rec_teacher FOREIGN KEY (recommended_teacher_id) REFERENCES teachers(id) ON DELETE CASCADE,
-  INDEX idx_ai_rec_student (student_id)
+  INDEX idx_ai_rec_student (student_id),
+  INDEX idx_ai_teacher (recommended_teacher_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS learning_progress (

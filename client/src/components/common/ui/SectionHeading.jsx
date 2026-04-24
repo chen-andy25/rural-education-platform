@@ -7,6 +7,7 @@ const SectionHeading = ({
     title,
     subtitle,
     eyebrow,
+    eyebrowAlign = 'inherit',
     actions,
     centered = false,
     level = 2,
@@ -16,7 +17,16 @@ const SectionHeading = ({
     return (
         <div className={[styles.heading, centered && styles.headingCentered, className].filter(Boolean).join(' ')}>
             <div className={styles.headingCopy}>
-                {eyebrow ? <div className={styles.eyebrow}>{eyebrow}</div> : null}
+                {eyebrow ? (
+                    <div
+                        className={[
+                            styles.eyebrow,
+                            eyebrowAlign === 'left' && styles.eyebrowLeft
+                        ].filter(Boolean).join(' ')}
+                    >
+                        {eyebrow}
+                    </div>
+                ) : null}
                 {title ? (
                     <Title level={level} className={styles.title}>
                         {title}

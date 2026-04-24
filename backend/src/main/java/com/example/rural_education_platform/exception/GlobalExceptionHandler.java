@@ -35,8 +35,12 @@ public class GlobalExceptionHandler {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("fieldErrors", fieldErrors);
         return ResponseEntity
-                .status(HttpStatus.BAD_REQUEST)
-                .body(Result.fail("Validation failed", "VALIDATION_ERROR", HttpStatus.BAD_REQUEST.value()).setDataAndReturn(payload));
+                .status(ErrorCode.VALIDATION_ERROR.getStatusCode())
+                .body(Result.fail(
+                        ErrorCode.VALIDATION_ERROR.getDefaultMessage(),
+                        ErrorCode.VALIDATION_ERROR.getCode(),
+                        ErrorCode.VALIDATION_ERROR.getStatusCode()
+                ).setDataAndReturn(payload));
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
@@ -48,22 +52,34 @@ public class GlobalExceptionHandler {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("fieldErrors", fieldErrors);
         return ResponseEntity
-                .status(HttpStatus.BAD_REQUEST)
-                .body(Result.fail("Validation failed", "VALIDATION_ERROR", HttpStatus.BAD_REQUEST.value()).setDataAndReturn(payload));
+                .status(ErrorCode.VALIDATION_ERROR.getStatusCode())
+                .body(Result.fail(
+                        ErrorCode.VALIDATION_ERROR.getDefaultMessage(),
+                        ErrorCode.VALIDATION_ERROR.getCode(),
+                        ErrorCode.VALIDATION_ERROR.getStatusCode()
+                ).setDataAndReturn(payload));
     }
 
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<Result> handleAccessDeniedException(AccessDeniedException ex) {
         return ResponseEntity
-                .status(HttpStatus.FORBIDDEN)
-                .body(Result.fail("Insufficient permissions", "FORBIDDEN", HttpStatus.FORBIDDEN.value()));
+                .status(ErrorCode.FORBIDDEN.getStatusCode())
+                .body(Result.fail(
+                        ErrorCode.FORBIDDEN.getDefaultMessage(),
+                        ErrorCode.FORBIDDEN.getCode(),
+                        ErrorCode.FORBIDDEN.getStatusCode()
+                ));
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Result> handleGenericException(Exception ex) {
         log.error("Unexpected error", ex);
         return ResponseEntity
-                .status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(Result.fail("Internal server error", "INTERNAL_ERROR", HttpStatus.INTERNAL_SERVER_ERROR.value()));
+                .status(ErrorCode.INTERNAL_ERROR.getStatusCode())
+                .body(Result.fail(
+                        ErrorCode.INTERNAL_ERROR.getDefaultMessage(),
+                        ErrorCode.INTERNAL_ERROR.getCode(),
+                        ErrorCode.INTERNAL_ERROR.getStatusCode()
+                ));
     }
 }

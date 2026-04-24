@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.example.rural_education_platform.config.FileUploadProperties;
 import com.example.rural_education_platform.dto.ResourceDTO;
 import com.example.rural_education_platform.dto.Result;
+import com.example.rural_education_platform.dto.TeacherDTO;
 import com.example.rural_education_platform.dto.UserDTO;
 import com.example.rural_education_platform.entity.Teacher;
 import com.example.rural_education_platform.entity.TeachingResource;
@@ -20,7 +21,7 @@ import com.example.rural_education_platform.service.DashboardRefreshService;
 import com.example.rural_education_platform.service.FileStorageService;
 import com.example.rural_education_platform.service.TeachingResourceService;
 import com.example.rural_education_platform.service.support.AbstractRoleAwareService;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -32,32 +33,26 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
+@RequiredArgsConstructor
 public class TeachingResourceServiceImpl extends AbstractRoleAwareService<TeachingResourceMapper, TeachingResource>
         implements TeachingResourceService {
 
     private static final List<String> RESOURCE_REFRESH_SCOPES = List.of("dashboard", "resources");
 
-    @Autowired
-    private TeachingResourceMapper teachingResourceMapper;
-
-    @Autowired
-    private FileUploadProperties fileUploadProperties;
-
-    @Autowired
-    private TeacherMapper teacherMapper;
-
-    @Autowired
-    private UserMapper userMapper;
-
-    @Autowired
-    private FileStorageService fileStorageService;
-
-    @Autowired
-    private DashboardRefreshService dashboardRefreshService;
+    private final TeachingResourceMapper teachingResourceMapper;
+    private final FileUploadProperties fileUploadProperties;
+    private final TeacherMapper teacherMapper;
+    private final UserMapper userMapper;
+    private final FileStorageService fileStorageService;
+    private final DashboardRefreshService dashboardRefreshService;
 
     @Override
     @Transactional(readOnly = true)
@@ -214,9 +209,33 @@ public class TeachingResourceServiceImpl extends AbstractRoleAwareService<Teachi
     }
 
     private List<ResourceDTO> toResourceDTOList(List<TeachingResource> resources) {
+        if (resources == null || resources.isEmpty()) {
+            return List.of();
+        }
+        Set<Integer> teacherIds = resources.stream()
+                .map(TeachingResource::getTeacherId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        Map<Integer, Teacher> teacherById = teacherIds.isEmpty()
+                ? Map.of()
+                : teacherMapper.selectBatchIds(teacherIds).stream()
+                .filter(Objects::nonNull)
+                .filter(teacher -> teacher.getId() != null)
+                .collect(Collectors.toMap(Teacher::getId, teacher -> teacher, (left, right) -> left, LinkedHashMap::new));
+        Set<Integer> teacherUserIds = teacherById.values().stream()
+                .map(Teacher::getUserId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        Map<Integer, User> teacherUserById = teacherUserIds.isEmpty()
+                ? Map.of()
+                : userMapper.selectBatchIds(teacherUserIds).stream()
+                .filter(Objects::nonNull)
+                .filter(user -> user.getId() != null)
+                .collect(Collectors.toMap(User::getId, user -> user, (left, right) -> left, LinkedHashMap::new));
+
         List<ResourceDTO> dtoList = new ArrayList<>();
         for (TeachingResource resource : resources) {
-            dtoList.add(toResourceDTO(resource));
+            dtoList.add(toResourceDTO(resource, teacherById, teacherUserById));
         }
         return dtoList;
     }
@@ -225,14 +244,42 @@ public class TeachingResourceServiceImpl extends AbstractRoleAwareService<Teachi
         if (resource == null) {
             return null;
         }
+        Set<Integer> teacherIds = resource.getTeacherId() == null ? Set.of() : Set.of(resource.getTeacherId());
+        Map<Integer, Teacher> teacherById = teacherIds.isEmpty()
+                ? Map.of()
+                : teacherMapper.selectBatchIds(teacherIds).stream()
+                .filter(Objects::nonNull)
+                .filter(teacher -> teacher.getId() != null)
+                .collect(Collectors.toMap(Teacher::getId, teacher -> teacher, (left, right) -> left, LinkedHashMap::new));
+        Set<Integer> teacherUserIds = teacherById.values().stream()
+                .map(Teacher::getUserId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        Map<Integer, User> teacherUserById = teacherUserIds.isEmpty()
+                ? Map.of()
+                : userMapper.selectBatchIds(teacherUserIds).stream()
+                .filter(Objects::nonNull)
+                .filter(user -> user.getId() != null)
+                .collect(Collectors.toMap(User::getId, user -> user, (left, right) -> left, LinkedHashMap::new));
+        return toResourceDTO(resource, teacherById, teacherUserById);
+    }
+
+    private ResourceDTO toResourceDTO(
+            TeachingResource resource,
+            Map<Integer, Teacher> teacherById,
+            Map<Integer, User> teacherUserById
+    ) {
+        if (resource == null) {
+            return null;
+        }
         ResourceDTO dto = new ResourceDTO();
         BeanUtil.copyProperties(resource, dto);
 
-        Teacher teacher = teacherMapper.selectById(resource.getTeacherId());
+        Teacher teacher = teacherById.get(resource.getTeacherId());
         if (teacher != null) {
-            com.example.rural_education_platform.dto.TeacherDTO teacherDTO = new com.example.rural_education_platform.dto.TeacherDTO();
+            TeacherDTO teacherDTO = new TeacherDTO();
             BeanUtil.copyProperties(teacher, teacherDTO);
-            User teacherUser = userMapper.selectById(teacher.getUserId());
+            User teacherUser = teacherUserById.get(teacher.getUserId());
             if (teacherUser != null) {
                 UserDTO userDTO = new UserDTO();
                 BeanUtil.copyProperties(teacherUser, userDTO);

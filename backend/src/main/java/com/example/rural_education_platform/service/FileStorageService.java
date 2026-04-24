@@ -111,15 +111,40 @@ public class FileStorageService {
             return candidate;
         }
 
+        Path parentRoot = projectRoot.getParent();
+        if (parentRoot != null) {
+            candidate = parentRoot.resolve(storedPath).normalize();
+            if (Files.exists(candidate)) {
+                return candidate;
+            }
+        }
+
         Path uploadRoot = getUploadRoot();
         candidate = uploadRoot.resolve(path.getFileName().toString()).normalize();
+        if (Files.exists(candidate)) {
+            return candidate;
+        }
+
+        if (parentRoot != null && !Paths.get(fileUploadProperties.getPath()).isAbsolute()) {
+            candidate = parentRoot.resolve(fileUploadProperties.getPath())
+                    .resolve(path.getFileName().toString())
+                    .normalize();
+        }
         return candidate;
     }
 
     private Path getUploadRoot() {
         Path root = Paths.get(fileUploadProperties.getPath());
         if (!root.isAbsolute()) {
-            root = Paths.get(System.getProperty("user.dir")).resolve(fileUploadProperties.getPath());
+            Path projectRoot = Paths.get(System.getProperty("user.dir")).toAbsolutePath().normalize();
+            Path parentRoot = projectRoot.getParent();
+            if (parentRoot != null) {
+                Path parentCandidate = parentRoot.resolve(fileUploadProperties.getPath()).normalize();
+                if (Files.exists(parentCandidate)) {
+                    return parentCandidate;
+                }
+            }
+            root = projectRoot.resolve(fileUploadProperties.getPath());
         }
         return root.toAbsolutePath().normalize();
     }

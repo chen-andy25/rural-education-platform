@@ -1,5 +1,6 @@
 package com.example.rural_education_platform.service.impl;
 
+import com.example.rural_education_platform.config.RefreshTokenProperties;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -16,6 +17,7 @@ import com.example.rural_education_platform.entity.Student;
 import com.example.rural_education_platform.entity.Teacher;
 import com.example.rural_education_platform.entity.User;
 import com.example.rural_education_platform.exception.AppException;
+import com.example.rural_education_platform.exception.ErrorCode;
 import com.example.rural_education_platform.mapper.AuthRefreshTokenMapper;
 import com.example.rural_education_platform.mapper.ParentMapper;
 import com.example.rural_education_platform.mapper.StudentMapper;
@@ -23,10 +25,9 @@ import com.example.rural_education_platform.mapper.TeacherMapper;
 import com.example.rural_education_platform.mapper.UserMapper;
 import com.example.rural_education_platform.service.AuthRefreshTokenService;
 import com.example.rural_education_platform.util.JwtUtil;
-import com.example.rural_education_platform.util.PasswordUtil;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -45,34 +46,21 @@ import java.util.Date;
 import java.util.List;
 
 @Service
+@RequiredArgsConstructor
 public class AuthRefreshTokenServiceImpl extends ServiceImpl<AuthRefreshTokenMapper, AuthRefreshToken>
         implements AuthRefreshTokenService {
 
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
-    @Autowired
-    private UserMapper userMapper;
-
-    @Autowired
-    private TeacherMapper teacherMapper;
-
-    @Autowired
-    private StudentMapper studentMapper;
-
-    @Autowired
-    private ParentMapper parentMapper;
-
-    @Autowired
-    private AuthRefreshTokenMapper authRefreshTokenMapper;
-
-    @Autowired
-    private JwtUtil jwtUtil;
-
-    @Autowired
-    private PlatformTransactionManager transactionManager;
-
-    @Value("${app.refresh-token.expires-days}")
-    private int refreshTokenExpiresDays;
+    private final UserMapper userMapper;
+    private final TeacherMapper teacherMapper;
+    private final StudentMapper studentMapper;
+    private final ParentMapper parentMapper;
+    private final AuthRefreshTokenMapper authRefreshTokenMapper;
+    private final JwtUtil jwtUtil;
+    private final PlatformTransactionManager transactionManager;
+    private final PasswordEncoder passwordEncoder;
+    private final RefreshTokenProperties refreshTokenProperties;
 
     @Override
     @Transactional
@@ -82,12 +70,12 @@ public class AuthRefreshTokenServiceImpl extends ServiceImpl<AuthRefreshTokenMap
         }
 
         User user = findUserByUsername(loginDTO.getUsername().trim());
-        if (user == null || !PasswordUtil.matches(loginDTO.getPassword(), user.getPasswordHash())) {
-            throw AppException.unauthorized("Username or password is incorrect", "AUTH_INVALID_CREDENTIALS");
+        if (user == null || !passwordEncoder.matches(loginDTO.getPassword(), user.getPasswordHash())) {
+            throw AppException.unauthorized("Username or password is incorrect", ErrorCode.AUTH_INVALID_CREDENTIALS);
         }
 
         if (!Boolean.TRUE.equals(user.getIsEnabled())) {
-            throw AppException.unauthorized("Account disabled", "AUTH_ACCOUNT_DISABLED");
+            throw AppException.unauthorized("Account disabled", ErrorCode.AUTH_ACCOUNT_DISABLED);
         }
 
         String familyId = generateFamilyId();
@@ -124,7 +112,7 @@ public class AuthRefreshTokenServiceImpl extends ServiceImpl<AuthRefreshTokenMap
 
         User user = new User();
         user.setUsername(registerDTO.getUsername().trim());
-        user.setPasswordHash(PasswordUtil.encode(registerDTO.getPassword()));
+        user.setPasswordHash(passwordEncoder.encode(registerDTO.getPassword()));
         user.setRole(role);
         user.setName(registerDTO.getName().trim());
         user.setPhone(emptyToNull(registerDTO.getPhone()));
@@ -183,25 +171,25 @@ public class AuthRefreshTokenServiceImpl extends ServiceImpl<AuthRefreshTokenMap
     @Transactional
     public Result refreshToken(String refreshToken) {
         if (!StringUtils.hasText(refreshToken)) {
-            throw AppException.unauthorized("Missing refresh token", "AUTH_REFRESH_MISSING");
+            throw AppException.unauthorized("Missing refresh token", ErrorCode.AUTH_REFRESH_MISSING);
         }
 
         AuthRefreshToken storedToken = findRefreshTokenByHash(hashToken(refreshToken));
         if (storedToken == null) {
-            throw AppException.unauthorized("Invalid refresh token", "AUTH_REFRESH_INVALID");
+            throw AppException.unauthorized("Invalid refresh token", ErrorCode.AUTH_REFRESH_INVALID);
         }
         if (storedToken.getRevokedAt() != null || storedToken.getReplacedById() != null) {
             revokeTokenFamily(storedToken.getFamilyId());
-            throw AppException.unauthorized("Refresh token reuse detected", "AUTH_REFRESH_REUSE_DETECTED");
+            throw AppException.unauthorized("Refresh token reuse detected", ErrorCode.AUTH_REFRESH_REUSE_DETECTED);
         }
         if (storedToken.getExpiresAt() == null || storedToken.getExpiresAt().before(new Date())) {
             revokeTokenFamily(storedToken.getFamilyId());
-            throw AppException.unauthorized("Refresh token expired", "AUTH_REFRESH_EXPIRED");
+            throw AppException.unauthorized("Refresh token expired", ErrorCode.AUTH_REFRESH_EXPIRED);
         }
 
         User user = findUserById(storedToken.getUserId());
         if (user == null || !Boolean.TRUE.equals(user.getIsEnabled())) {
-            throw AppException.unauthorized("Account disabled", "AUTH_ACCOUNT_DISABLED");
+            throw AppException.unauthorized("Account disabled", ErrorCode.AUTH_ACCOUNT_DISABLED);
         }
 
         Date revokedAt = new Date();
@@ -271,7 +259,7 @@ public class AuthRefreshTokenServiceImpl extends ServiceImpl<AuthRefreshTokenMap
         authRefreshToken.setTokenHash(hashToken(refreshToken));
         authRefreshToken.setFamilyId(familyId);
         authRefreshToken.setParentTokenId(parentTokenId);
-        authRefreshToken.setExpiresAt(toDate(LocalDateTime.now().plusDays(refreshTokenExpiresDays)));
+        authRefreshToken.setExpiresAt(toDate(LocalDateTime.now().plusDays(refreshTokenProperties.getExpiresDays())));
         authRefreshToken.setCreatedAt(new Date());
         authRefreshTokenMapper.insert(authRefreshToken);
         return authRefreshToken;
@@ -325,7 +313,7 @@ public class AuthRefreshTokenServiceImpl extends ServiceImpl<AuthRefreshTokenMap
 
     private User requireUser(UserContextDTO userContextDTO) {
         if (userContextDTO == null || userContextDTO.getUserId() == null) {
-            throw AppException.unauthorized("Authentication required", "AUTH_REQUIRED");
+            throw AppException.unauthorized("Authentication required", ErrorCode.AUTH_REQUIRED);
         }
         User user = findUserById(userContextDTO.getUserId());
         if (user == null) {

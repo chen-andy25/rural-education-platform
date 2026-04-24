@@ -1,6 +1,6 @@
 # 乡村助学平台
 
-仓库当前只保留一条运行主线：`backend/` + `client/` + `database/`。历史迁移基线与构建产物已从工作区清理，不再在仓库内维持双主线结构。
+仓库当前只保留一条运行主线：`backend/` + `client/` + `database/`。
 
 ```text
 rural-education-platform/
@@ -30,16 +30,16 @@ rural-education-platform/
 
 1. 初始化数据库
 
-```bash
-mysql -u root -p rural_education_platform < database/schema.sql
-mysql -u root -p rural_education_platform < database/seed.sql
+```powershell
+cd database
+.\reset-local.ps1 -DbPassword "8908"
 ```
 
 2. 启动 Java 后端
 
 ```powershell
 cd backend
-.\mvnw.cmd spring-boot:run
+.\start-local.ps1 -DbPassword "8908"
 ```
 
 3. 启动 React 前端
@@ -55,6 +55,12 @@ npm run dev
 - 前端：`http://localhost:5173`
 - 后端：`http://localhost:3002`
 - 健康检查：`http://localhost:3002/health`
+
+补充说明：
+
+- 如果对方机器的 MySQL 密码不是 `8908`，把上面两条命令里的 `-DbPassword` 改成对方本地密码即可
+- 如果对方机器本地 MySQL 仍使用 `root / 8908`，可以直接按默认命令启动
+- 当前仓库保留了本地 AI、JWT 等配置，适合课程演示或本地联调打包交付
 
 ## 默认开发契约
 

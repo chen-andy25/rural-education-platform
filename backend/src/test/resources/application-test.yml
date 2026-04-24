@@ -46,6 +46,9 @@ app:
     default-bad-words:
   ai:
     enabled: false
+    api-key: ""
+    api-url: ""
+    model: ""
 
 file:
   upload:

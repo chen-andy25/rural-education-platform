@@ -15,9 +15,9 @@ import com.example.rural_education_platform.entity.User;
 import com.example.rural_education_platform.exception.AppException;
 import com.example.rural_education_platform.mapper.UserMapper;
 import com.example.rural_education_platform.service.UserService;
-import com.example.rural_education_platform.util.PasswordUtil;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -27,10 +27,11 @@ import java.util.Date;
 import java.util.List;
 
 @Service
+@RequiredArgsConstructor
 public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements UserService {
 
-    @Autowired
-    private UserMapper userMapper;
+    private final UserMapper userMapper;
+    private final PasswordEncoder passwordEncoder;
 
     @Override
     @Transactional(readOnly = true)
@@ -84,7 +85,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         }
 
         String rawPassword = StringUtils.hasText(createUserDTO.getPassword()) ? createUserDTO.getPassword() : "123456";
-        String passwordEncode = PasswordUtil.encode(rawPassword);
+        String passwordEncode = passwordEncoder.encode(rawPassword);
         user = new User();
         BeanUtils.copyProperties(createUserDTO, user);
         user.setPasswordHash(passwordEncode);

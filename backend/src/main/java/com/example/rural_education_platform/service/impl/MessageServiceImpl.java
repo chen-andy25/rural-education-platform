@@ -1,6 +1,8 @@
 package com.example.rural_education_platform.service.impl;
 
+import com.example.rural_education_platform.assembler.RoleDTOAssembler;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.example.rural_education_platform.constant.MatchStatusConstants;
 import com.example.rural_education_platform.dto.ConversationSummaryDTO;
 import com.example.rural_education_platform.dto.MessageDTO;
 import com.example.rural_education_platform.dto.Result;
@@ -39,7 +41,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
@@ -62,6 +63,7 @@ public class MessageServiceImpl extends AbstractRoleAwareService<MessageMapper, 
     private final WebSocketEventService webSocketEventService;
     private final ContentModerationService contentModerationService;
     private final DashboardRefreshService dashboardRefreshService;
+    private final RoleDTOAssembler roleDTOAssembler;
 
     @Override
     @Transactional(readOnly = true)
@@ -79,7 +81,7 @@ public class MessageServiceImpl extends AbstractRoleAwareService<MessageMapper, 
         Set<Integer> partnerIds = summaries.stream()
                 .map(ConversationSummaryDTO::getPartnerId)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
-        Map<Integer, User> userById = loadEnabledUsersByIds(partnerIds);
+        Map<Integer, User> userById = roleDTOAssembler.loadEnabledUsersByIds(partnerIds);
 
         Set<String> allowedRoles = "admin".equalsIgnoreCase(currentUser.getRole())
                 ? Set.of("student", "teacher", "parent", "admin")
@@ -168,7 +170,7 @@ public class MessageServiceImpl extends AbstractRoleAwareService<MessageMapper, 
             return Result.ok(List.of());
         }
 
-        Map<Integer, User> userById = loadEnabledUsersByIds(candidateUserIds);
+        Map<Integer, User> userById = roleDTOAssembler.loadEnabledUsersByIds(candidateUserIds);
         List<UserDTO> targets = new ArrayList<>();
         for (Integer userId : candidateUserIds) {
             User user = userById.get(userId);
@@ -233,7 +235,7 @@ public class MessageServiceImpl extends AbstractRoleAwareService<MessageMapper, 
         Set<Integer> partnerIds = summaries.stream()
                 .map(ConversationSummaryDTO::getPartnerId)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
-        Map<Integer, User> userById = loadEnabledUsersByIds(partnerIds);
+        Map<Integer, User> userById = roleDTOAssembler.loadEnabledUsersByIds(partnerIds);
 
         List<Map<String, Object>> rows = new ArrayList<>();
         for (ConversationSummaryDTO summary : summaries) {
@@ -265,15 +267,6 @@ public class MessageServiceImpl extends AbstractRoleAwareService<MessageMapper, 
             }
         }
         return rows;
-    }
-
-    private Map<Integer, User> loadEnabledUsersByIds(Set<Integer> ids) {
-        if (ids == null || ids.isEmpty()) {
-            return Map.of();
-        }
-        return userMapper.selectBatchIds(ids).stream()
-                .filter(u -> Boolean.TRUE.equals(u.getIsEnabled()))
-                .collect(Collectors.toMap(User::getId, Function.identity()));
     }
 
     private List<MessageDTO> toMessageDTOs(List<Message> messages) {
@@ -315,7 +308,7 @@ public class MessageServiceImpl extends AbstractRoleAwareService<MessageMapper, 
                 }
                 List<TeacherStudentMatch> matches = teacherStudentMatchMapper.selectList(new LambdaQueryWrapper<TeacherStudentMatch>()
                         .eq(TeacherStudentMatch::getTeacherId, teacher.getId())
-                        .in(TeacherStudentMatch::getStatus, List.of("pending", "pending_parent", "matched")));
+                        .in(TeacherStudentMatch::getStatus, MatchStatusConstants.ACTIVE_STATUSES));
                 if (matches.isEmpty()) {
                     return userIds;
                 }
@@ -341,7 +334,7 @@ public class MessageServiceImpl extends AbstractRoleAwareService<MessageMapper, 
                 }
                 List<TeacherStudentMatch> matches = teacherStudentMatchMapper.selectList(new LambdaQueryWrapper<TeacherStudentMatch>()
                         .eq(TeacherStudentMatch::getStudentId, student.getId())
-                        .in(TeacherStudentMatch::getStatus, List.of("pending", "pending_parent", "matched")));
+                        .in(TeacherStudentMatch::getStatus, MatchStatusConstants.ACTIVE_STATUSES));
                 if (!matches.isEmpty()) {
                     Set<Integer> teacherIds = matches.stream().map(TeacherStudentMatch::getTeacherId).collect(Collectors.toSet());
                     teacherMapper.selectBatchIds(teacherIds).forEach(t -> userIds.add(t.getUserId()));
@@ -368,7 +361,7 @@ public class MessageServiceImpl extends AbstractRoleAwareService<MessageMapper, 
                 Set<Integer> childIds = children.stream().map(Student::getId).collect(Collectors.toSet());
                 List<TeacherStudentMatch> matches = teacherStudentMatchMapper.selectList(new LambdaQueryWrapper<TeacherStudentMatch>()
                         .in(TeacherStudentMatch::getStudentId, childIds)
-                        .in(TeacherStudentMatch::getStatus, List.of("pending", "pending_parent", "matched")));
+                        .in(TeacherStudentMatch::getStatus, MatchStatusConstants.ACTIVE_STATUSES));
                 if (!matches.isEmpty()) {
                     Set<Integer> teacherIds = matches.stream().map(TeacherStudentMatch::getTeacherId).collect(Collectors.toSet());
                     teacherMapper.selectBatchIds(teacherIds).forEach(t -> userIds.add(t.getUserId()));

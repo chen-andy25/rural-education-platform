@@ -16,6 +16,8 @@ const useFetch = (url, options = {}) => {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
     const optionsRef = useRef({ onSuccess, onError, transform });
+    const abortRef = useRef(null);
+    const requestVersionRef = useRef(0);
 
     useEffect(() => {
         optionsRef.current = { onSuccess, onError, transform };
@@ -23,6 +25,12 @@ const useFetch = (url, options = {}) => {
 
     const execute = useCallback(
         async (payload = null, overrideUrl = null) => {
+            requestVersionRef.current += 1;
+            const requestVersion = requestVersionRef.current;
+            abortRef.current?.abort();
+            const controller = new AbortController();
+            abortRef.current = controller;
+
             setLoading(true);
             setError(null);
 
@@ -31,21 +39,27 @@ const useFetch = (url, options = {}) => {
                 let response;
 
                 if (method === 'GET') {
-                    response = await api.get(requestUrl, { params: payload });
+                    response = await api.get(requestUrl, { params: payload, signal: controller.signal });
                 } else if (method === 'POST') {
-                    response = await api.post(requestUrl, payload);
+                    response = await api.post(requestUrl, payload, { signal: controller.signal });
                 } else if (method === 'PUT') {
-                    response = await api.put(requestUrl, payload);
+                    response = await api.put(requestUrl, payload, { signal: controller.signal });
                 } else if (method === 'DELETE') {
-                    response = await api.delete(requestUrl, { data: payload });
+                    response = await api.delete(requestUrl, { data: payload, signal: controller.signal });
                 }
 
+                if (controller.signal.aborted || requestVersion !== requestVersionRef.current) {
+                    return null;
+                }
                 const { onSuccess: successHandler, transform: transformData } = optionsRef.current;
                 const result = transformData(response?.data?.data ?? response?.data);
                 setData(result);
                 successHandler?.(result);
                 return result;
             } catch (err) {
+                if (err?.name === 'CanceledError' || err?.code === 'ERR_CANCELED') {
+                    return null;
+                }
                 const { onError: errorHandler } = optionsRef.current;
                 let errorMsg = '请求失败';
 
@@ -84,7 +98,9 @@ const useFetch = (url, options = {}) => {
 
                 throw err;
             } finally {
-                setLoading(false);
+                if (requestVersion === requestVersionRef.current) {
+                    setLoading(false);
+                }
             }
         },
         [url, method]
@@ -103,6 +119,10 @@ const useFetch = (url, options = {}) => {
             execute();
         }
     }, [execute, immediate, url]);
+
+    useEffect(() => () => {
+        abortRef.current?.abort();
+    }, []);
 
     return {
         data,

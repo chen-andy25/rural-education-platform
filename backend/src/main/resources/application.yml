@@ -28,12 +28,21 @@ mybatis-plus:
       id-type: auto
       update-strategy: not_null
   configuration:
-    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
     map-underscore-to-camel-case: true
+
+aliyun:
+  dashscope:
+    api-key: ${DASHSCOPE_API_KEY:sk-9a2436d03395401aa728496d71d26894}
+    chat-url: https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions
+    chat-model: qwen-plus
+    image-url: https://dashscope.aliyuncs.com/api/v1/services/aigc/text2image/image-synthesis
+    image-model: wanx2.1-t2i-turbo
+    async-result-url: https://dashscope.aliyuncs.com/api/v1/tasks/
 
 app:
   jwt:
-    secret: ${JWT_SECRET:change-this-secret-in-env-make-it-at-least-32-chars-long}
+    secret: ${JWT_SECRET:local-dev-rural-platform-jwt-secret-2026}
     access-expires-in: ${JWT_ACCESS_EXPIRES_IN:15m}
     issuer: ${JWT_ISSUER:rural-education-api}
     audience: ${JWT_AUDIENCE:rural-education-web}
@@ -41,6 +50,8 @@ app:
     name: ${REFRESH_TOKEN_NAME:refresh_token}
     path: ${REFRESH_TOKEN_PATH:/auth}
     expires-days: ${REFRESH_TOKEN_EXPIRES_DAYS:7}
+    cleanup-retention-days: ${REFRESH_TOKEN_CLEANUP_RETENTION_DAYS:30}
+    cleanup-cron: ${REFRESH_TOKEN_CLEANUP_CRON:0 0 3 * * ?}
     secure: ${APP_REFRESH_TOKEN_SECURE:true}
     same-site: ${APP_REFRESH_TOKEN_SAME_SITE:Strict}
   cors:
@@ -55,10 +66,10 @@ app:
   moderation:
     default-bad-words: ${APP_MODERATION_DEFAULT_BAD_WORDS:}
   ai:
-    enabled: ${AI_ENABLED:false}
-    api-key: ${AI_API_KEY:}
-    api-url: ${AI_API_URL:}
-    model: ${AI_MODEL:}
+    enabled: ${AI_ENABLED:true}
+    api-key: ${AI_API_KEY:${aliyun.dashscope.api-key}}
+    api-url: ${AI_API_URL:${aliyun.dashscope.chat-url}}
+    model: ${AI_MODEL:${aliyun.dashscope.chat-model}}
 
 file:
   upload:

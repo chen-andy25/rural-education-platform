@@ -2,7 +2,7 @@ import { Button, Input, Modal, Row, Col, Space } from '../../components/common/p
 import { CheckOutlined, CloseOutlined, MessageOutlined } from '@ant-design/icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import api from '../../api';
+import { matchApi } from '../../api/matchApi';
 import { useDashboardRealtime } from '../../hooks';
 import { useUserStore } from '../../store/userStore';
 import {
@@ -31,8 +31,7 @@ const StudentMatchesPage = () => {
     const fetchMatches = useCallback(async () => {
         setLoading(true);
         try {
-            const response = await api.get('/student/matches/list');
-            const data = response?.data?.data || [];
+            const data = await matchApi.getStudentMatches();
 
             const formatted = data.map((item) => ({
                 id: item.id,
@@ -66,7 +65,7 @@ const StudentMatchesPage = () => {
     const handleConfirm = async (matchId) => {
         setActionLoading(matchId);
         try {
-            await api.put(`/student/matches/${matchId}/status`, { approved: true });
+            await matchApi.updateStudentMatchStatus(matchId, { approved: true });
             await fetchMatches();
         } finally {
             setActionLoading(null);
@@ -77,7 +76,7 @@ const StudentMatchesPage = () => {
         if (!selectedMatch) return;
         setActionLoading(selectedMatch.id);
         try {
-            await api.put(`/student/matches/${selectedMatch.id}/status`, { approved: false, reason: rejectReason });
+            await matchApi.updateStudentMatchStatus(selectedMatch.id, { approved: false, reason: rejectReason });
             setMessageModalVisible(false);
             setRejectReason('');
             setSelectedMatch(null);

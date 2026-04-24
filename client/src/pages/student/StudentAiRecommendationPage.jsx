@@ -1,7 +1,7 @@
 import { Col, Row, message } from '../../components/common/primitives';
 import { StarOutlined, CheckCircleOutlined, AimOutlined } from '@ant-design/icons';
 import { useCallback, useEffect, useState } from 'react';
-import api from '../../api';
+import { matchApi } from '../../api/matchApi';
 import { useDashboardRealtime } from '../../hooks';
 import { AppButton, CardTitle, EmptyState, InfoNotice, PageScaffold, StatusTag, SurfaceCard } from '../../components/common';
 import styles from './StudentAiRecommendationPage.module.css';
@@ -15,9 +15,11 @@ const StudentAiRecommendationPage = () => {
     const fetchRecommendations = useCallback(async () => {
         setLoading(true);
         try {
-            const response = await api.get('/student/matches/recommendations');
-            const data = response?.data?.data || [];
-            setRows(data.map((item) => ({
+            const data = await matchApi.getStudentRecommendations();
+            const recommendationList = Array.isArray(data)
+                ? data
+                : (Array.isArray(data?.recommendations) ? data.recommendations : []);
+            setRows(recommendationList.map((item) => ({
                 id: item.id,
                 teacherId: item.teacherId || item.teacher_id || item.recommended_teacher_id || item.teacher?.id,
                 name: item.teacherName || item.name || item.teacher?.user?.name || '未知教师',
@@ -50,10 +52,11 @@ const StudentAiRecommendationPage = () => {
     const handleRequest = async (teacherId) => {
         setRequestingId(teacherId);
         try {
-            await api.post('/student/matches/create', {
+            await matchApi.createStudentMatch({
                 teacher_id: teacherId,
                 request_message: '来自AI推荐页面的匹配请求'
             });
+            message.success('匹配申请已发起');
             await fetchRecommendations();
         } catch (requestError) {
             message.error(requestError?.response?.data?.message || '发起匹配失败');

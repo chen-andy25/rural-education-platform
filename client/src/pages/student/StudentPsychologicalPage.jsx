@@ -1,6 +1,6 @@
 import { Button, Form, Input, InputNumber, Progress } from '../../components/common/primitives';
 import { useEffect, useMemo, useState } from 'react';
-import api from '../../api';
+import { wellbeingApi } from '../../api/wellbeingApi';
 import {
     DataTableShell,
     FormSection,
@@ -20,12 +20,12 @@ const StudentPsychologicalPage = () => {
     const fetchData = async () => {
         setLoading(true);
         try {
-            const [summaryRes, assessmentsRes] = await Promise.all([
-                api.get('/wellbeing/summary'),
-                api.get('/wellbeing/assessments')
+            const [summaryData, assessmentsData] = await Promise.all([
+                wellbeingApi.getSummary(),
+                wellbeingApi.getAssessments()
             ]);
-            setSummary(summaryRes?.data?.data || null);
-            setAssessments(assessmentsRes?.data?.data || []);
+            setSummary(summaryData);
+            setAssessments(assessmentsData);
         } finally {
             setLoading(false);
         }
@@ -38,7 +38,7 @@ const StudentPsychologicalPage = () => {
     const onSubmit = async (values) => {
         setSubmitting(true);
         try {
-            await api.post('/wellbeing/assessment', {
+            await wellbeingApi.createAssessment({
                 score: values.score,
                 comments: values.comments,
                 recommendations: values.recommendations
@@ -50,7 +50,11 @@ const StudentPsychologicalPage = () => {
         }
     };
 
-    const latestScore = Number(summary?.recentAssessments?.[0]?.score || 0);
+    const recentAssessments = summary?.recent_assessments || summary?.recentAssessments || [];
+    const totalAssessments = summary?.total_assessments ?? summary?.totalAssessments ?? assessments.length ?? 0;
+    const averageScore = summary?.average_score ?? summary?.averageScore;
+    const hasLatestAssessment = recentAssessments.length > 0;
+    const latestScore = Number(recentAssessments[0]?.score ?? 0);
 
     const columns = useMemo(() => ([
         {
@@ -81,18 +85,18 @@ const StudentPsychologicalPage = () => {
                 loading={loading}
                 columns={3}
                 items={[
-                    { title: '评估次数', value: summary?.totalAssessments || assessments.length || 0, hint: '累计评估记录' },
+                    { title: '评估次数', value: totalAssessments, hint: '累计评估记录' },
                     {
                         title: '平均分',
-                        value: summary?.averageScore ? Number(summary.averageScore).toFixed(1) : '-',
+                        value: averageScore != null ? Number(averageScore).toFixed(1) : '-',
                         hint: '最近阶段整体状态',
                         accent: latestScore >= 80 ? '#52c41a' : latestScore >= 60 ? '#C18C5D' : '#A85448'
                     },
-                    { title: '最近评分', value: latestScore ? `${latestScore.toFixed(0)}分` : '-', hint: '基于最近一次评估' }
+                    { title: '最近评分', value: hasLatestAssessment ? `${latestScore.toFixed(0)}分` : '-', hint: '基于最近一次评估' }
                 ]}
             />
 
-            {latestScore ? (
+            {hasLatestAssessment ? (
                 <SurfaceCard title="最近状态趋势">
                     <Progress
                         percent={latestScore}

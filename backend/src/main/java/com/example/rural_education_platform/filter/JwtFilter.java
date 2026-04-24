@@ -2,6 +2,7 @@ package com.example.rural_education_platform.filter;
 
 import com.example.rural_education_platform.dto.Result;
 import com.example.rural_education_platform.dto.UserContextDTO;
+import com.example.rural_education_platform.exception.ErrorCode;
 import com.example.rural_education_platform.util.JwtUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Claims;
@@ -38,7 +39,7 @@ public class JwtFilter extends OncePerRequestFilter {
         if (StringUtils.hasText(token)) {
             try {
                 if (jwtUtil.isTokenExpired(token)) {
-                    sendAuthError(response, "AUTH_TOKEN_EXPIRED", "Access token expired");
+                    sendAuthError(response, ErrorCode.AUTH_TOKEN_EXPIRED);
                     return;
                 }
 
@@ -54,10 +55,10 @@ public class JwtFilter extends OncePerRequestFilter {
                         List.of(new SimpleGrantedAuthority("ROLE_" + principal.getRole().toUpperCase())));
                 SecurityContextHolder.getContext().setAuthentication(authentication);
             } catch (ExpiredJwtException ex) {
-                sendAuthError(response, "AUTH_TOKEN_EXPIRED", "Access token expired");
+                sendAuthError(response, ErrorCode.AUTH_TOKEN_EXPIRED);
                 return;
             } catch (JwtException | IllegalArgumentException ex) {
-                sendAuthError(response, "AUTH_INVALID_TOKEN", "Invalid access token");
+                sendAuthError(response, ErrorCode.AUTH_INVALID_TOKEN);
                 return;
             }
         }
@@ -75,10 +76,10 @@ public class JwtFilter extends OncePerRequestFilter {
         return null;
     }
 
-    private void sendAuthError(HttpServletResponse response, String errorCode, String message) throws IOException {
-        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+    private void sendAuthError(HttpServletResponse response, ErrorCode errorCode) throws IOException {
+        response.setStatus(errorCode.getStatusCode());
         response.setContentType("application/json;charset=UTF-8");
-        Result body = Result.fail(message, errorCode, HttpServletResponse.SC_UNAUTHORIZED);
+        Result body = Result.fail(errorCode.getDefaultMessage(), errorCode.getCode(), errorCode.getStatusCode());
         objectMapper.writeValue(response.getWriter(), body);
     }
 }

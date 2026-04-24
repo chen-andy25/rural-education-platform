@@ -23,7 +23,7 @@ import com.example.rural_education_platform.mapper.UserMapper;
 import com.example.rural_education_platform.service.StudentService;
 import com.example.rural_education_platform.service.support.AbstractRoleAwareService;
 import com.example.rural_education_platform.vo.teacher.TeacherStudentRowVO;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -31,29 +31,23 @@ import org.springframework.util.StringUtils;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
+@RequiredArgsConstructor
 public class StudentServiceImpl extends AbstractRoleAwareService<StudentMapper, Student> implements StudentService {
 
-    @Autowired
-    private StudentMapper studentMapper;
-
-    @Autowired
-    private UserMapper userMapper;
-
-    @Autowired
-    private ParentMapper parentMapper;
-
-    @Autowired
-    private TeacherStudentMatchMapper teacherStudentMatchMapper;
-
-    @Autowired
-    private PsychologicalAssessmentMapper psychologicalAssessmentMapper;
-
-    @Autowired
-    private StudentViewAssembler studentViewAssembler;
+    private final StudentMapper studentMapper;
+    private final UserMapper userMapper;
+    private final ParentMapper parentMapper;
+    private final TeacherStudentMatchMapper teacherStudentMatchMapper;
+    private final PsychologicalAssessmentMapper psychologicalAssessmentMapper;
+    private final StudentViewAssembler studentViewAssembler;
 
     @Override
     @Transactional(readOnly = true)
@@ -101,13 +95,16 @@ public class StudentServiceImpl extends AbstractRoleAwareService<StudentMapper, 
             studentById.put(student.getId(), student);
         }
 
+        Map<Integer, StudentDTO> studentDTOById = toStudentDTOMap(students);
         List<TeacherStudentRowVO> rows = new ArrayList<>();
         for (Integer studentId : matchStatusByStudentId.keySet()) {
-            Student student = studentById.get(studentId);
-            if (student == null) {
+            if (!studentById.containsKey(studentId)) {
                 continue;
             }
-            StudentDTO studentDTO = toStudentDTO(student);
+            StudentDTO studentDTO = studentDTOById.get(studentId);
+            if (studentDTO == null) {
+                continue;
+            }
             rows.add(studentViewAssembler.toTeacherStudentRow(studentDTO, matchStatusByStudentId.get(studentId)));
         }
 
@@ -159,13 +156,23 @@ public class StudentServiceImpl extends AbstractRoleAwareService<StudentMapper, 
         query.eq("student_id", id)
                 .orderByDesc("assessment_date");
         List<PsychologicalAssessment> assessments = psychologicalAssessmentMapper.selectList(query);
+        Set<Integer> assessorIds = assessments.stream()
+                .map(PsychologicalAssessment::getAssessorId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        Map<Integer, User> assessorById = assessorIds.isEmpty()
+                ? Map.of()
+                : userMapper.selectBatchIds(assessorIds).stream()
+                .filter(Objects::nonNull)
+                .filter(user -> user.getId() != null)
+                .collect(Collectors.toMap(User::getId, user -> user, (left, right) -> left, LinkedHashMap::new));
 
         List<PsychologicalAssessmentDTO> dtoList = new ArrayList<>();
         for (PsychologicalAssessment assessment : assessments) {
             PsychologicalAssessmentDTO dto = new PsychologicalAssessmentDTO();
             BeanUtil.copyProperties(assessment, dto);
 
-            User assessor = userMapper.selectById(assessment.getAssessorId());
+            User assessor = assessorById.get(assessment.getAssessorId());
             if (assessor != null) {
                 UserDTO assessorDTO = new UserDTO();
                 BeanUtil.copyProperties(assessor, assessorDTO);
@@ -179,27 +186,76 @@ public class StudentServiceImpl extends AbstractRoleAwareService<StudentMapper, 
     }
 
     private StudentDTO toStudentDTO(Student student) {
-        StudentDTO dto = new StudentDTO();
-        BeanUtil.copyProperties(student, dto);
-
-        User user = userMapper.selectById(student.getUserId());
-        if (user != null) {
-            UserDTO userDTO = new UserDTO();
-            BeanUtil.copyProperties(user, userDTO);
-            dto.setUser(userDTO);
+        if (student == null || student.getId() == null) {
+            return null;
         }
+        return toStudentDTOMap(List.of(student)).get(student.getId());
+    }
 
-        if (student.getGuardianId() != null) {
-            Parent parent = parentMapper.selectById(student.getGuardianId());
-            if (parent != null) {
-                User guardianUser = userMapper.selectById(parent.getUserId());
-                if (guardianUser != null) {
-                    UserDTO guardianDTO = new UserDTO();
-                    BeanUtil.copyProperties(guardianUser, guardianDTO);
-                    dto.setGuardian(guardianDTO);
+    private Map<Integer, StudentDTO> toStudentDTOMap(List<Student> students) {
+        if (students == null || students.isEmpty()) {
+            return Map.of();
+        }
+        Set<Integer> userIds = students.stream()
+                .map(Student::getUserId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        Set<Integer> guardianIds = students.stream()
+                .map(Student::getGuardianId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+
+        Map<Integer, User> userById = userIds.isEmpty()
+                ? Map.of()
+                : userMapper.selectBatchIds(userIds).stream()
+                .filter(Objects::nonNull)
+                .filter(user -> user.getId() != null)
+                .collect(Collectors.toMap(User::getId, user -> user, (left, right) -> left, LinkedHashMap::new));
+        Map<Integer, Parent> parentById = guardianIds.isEmpty()
+                ? Map.of()
+                : parentMapper.selectBatchIds(guardianIds).stream()
+                .filter(Objects::nonNull)
+                .filter(parent -> parent.getId() != null)
+                .collect(Collectors.toMap(Parent::getId, parent -> parent, (left, right) -> left, LinkedHashMap::new));
+        Set<Integer> guardianUserIds = parentById.values().stream()
+                .map(Parent::getUserId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        Map<Integer, User> guardianUserById = guardianUserIds.isEmpty()
+                ? Map.of()
+                : userMapper.selectBatchIds(guardianUserIds).stream()
+                .filter(Objects::nonNull)
+                .filter(user -> user.getId() != null)
+                .collect(Collectors.toMap(User::getId, user -> user, (left, right) -> left, LinkedHashMap::new));
+
+        Map<Integer, StudentDTO> dtoById = new LinkedHashMap<>();
+        for (Student student : students) {
+            if (student == null || student.getId() == null) {
+                continue;
+            }
+            StudentDTO dto = new StudentDTO();
+            BeanUtil.copyProperties(student, dto);
+
+            User user = userById.get(student.getUserId());
+            if (user != null) {
+                UserDTO userDTO = new UserDTO();
+                BeanUtil.copyProperties(user, userDTO);
+                dto.setUser(userDTO);
+            }
+
+            if (student.getGuardianId() != null) {
+                Parent parent = parentById.get(student.getGuardianId());
+                if (parent != null) {
+                    User guardianUser = guardianUserById.get(parent.getUserId());
+                    if (guardianUser != null) {
+                        UserDTO guardianDTO = new UserDTO();
+                        BeanUtil.copyProperties(guardianUser, guardianDTO);
+                        dto.setGuardian(guardianDTO);
+                    }
                 }
             }
+            dtoById.put(student.getId(), dto);
         }
-        return dto;
+        return dtoById;
     }
 }

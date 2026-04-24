@@ -2,10 +2,10 @@ package com.example.rural_education_platform.config;
 
 import com.example.rural_education_platform.filter.JwtFilter;
 import com.example.rural_education_platform.filter.RateLimitFilter;
+import com.example.rural_education_platform.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -35,20 +35,20 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(exception -> exception.authenticationEntryPoint((request, response, ex) -> {
-                    response.setStatus(HttpStatus.UNAUTHORIZED.value());
+                    response.setStatus(ErrorCode.AUTH_REQUIRED.getStatusCode());
                     response.setContentType("application/json;charset=UTF-8");
                     response.getWriter().write("""
-                            {"status":"error","message":"Authentication required","error":"AUTH_REQUIRED"}
-                            """.trim());
+                            {"status":"error","message":"%s","error":"%s"}
+                            """.formatted(ErrorCode.AUTH_REQUIRED.getDefaultMessage(), ErrorCode.AUTH_REQUIRED.getCode()).trim());
                 }))
                 .headers(headers -> headers
                         .contentSecurityPolicy(csp -> csp.policyDirectives(
                                 "default-src 'self'; " +
                                         "script-src 'self'; " +
-                                        "style-src 'self' 'unsafe-inline'; " +
+                                        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
                                         "img-src 'self' data: blob:; " +
-                                        "font-src 'self' data:; " +
-                                        "connect-src 'self' ws: wss:; " +
+                                        "font-src 'self' data: https://fonts.gstatic.com; " +
+                                        "connect-src 'self' ws: wss: https://api-inference.modelscope.cn; " +
                                         "object-src 'none'; " +
                                         "frame-ancestors 'none'; " +
                                         "base-uri 'self'; " +

@@ -1,4 +1,5 @@
 DROP TABLE IF EXISTS resource_shares;
+DROP TABLE IF EXISTS ai_recommendations;
 DROP TABLE IF EXISTS learning_progress;
 DROP TABLE IF EXISTS psychological_assessments;
 DROP TABLE IF EXISTS messages;
@@ -134,6 +135,17 @@ CREATE TABLE psychological_assessments (
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_assessment_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE,
   CONSTRAINT fk_assessment_assessor FOREIGN KEY (assessor_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE ai_recommendations (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  student_id INT NOT NULL,
+  recommended_teacher_id INT NOT NULL,
+  match_score DECIMAL(5,2) NOT NULL,
+  reason CLOB,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_ai_rec_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE,
+  CONSTRAINT fk_ai_rec_teacher FOREIGN KEY (recommended_teacher_id) REFERENCES teachers(id) ON DELETE CASCADE
 );
 
 CREATE TABLE learning_progress (

@@ -1,110 +1,91 @@
-# 目录结构改造提案
+# 项目分析与整理建议
 
-本文对比当前仓库结构与建议目标结构，方便后续继续做架构治理、职责下沉和前后端契约收口。
+本文件用于记录当前仓库的结构判断、已完成的整理动作，以及后续可以继续推进的治理方向。
 
-## 当前结构摘要
+## 1. 当前结构判断
 
-```text
-rural-education-platform/
-├─ backend/
-│  ├─ src/main/java/com/example/rural_education_platform/
-│  │  ├─ assembler/
-│  │  ├─ config/
-│  │  ├─ controller/
-│  │  ├─ dto/
-│  │  ├─ entity/
-│  │  ├─ exception/
-│  │  ├─ filter/
-│  │  ├─ mapper/
-│  │  ├─ pojo/
-│  │  ├─ service/
-│  │  ├─ util/
-│  │  └─ vo/
-│  └─ src/test/
-├─ client/
-│  └─ src/
-│     ├─ api/
-│     ├─ components/
-│     ├─ config/
-│     ├─ hooks/
-│     ├─ pages/
-│     ├─ realtime/
-│     ├─ store/
-│     ├─ styles/
-│     └─ utils/
-├─ database/
-└─ docs/
-```
+当前仓库已经具备比较清晰的主线：
 
-## 当前问题
+- 运行入口集中在 `client/`、`backend/`、`database/`
+- 旧双主线已经基本退出仓库视野
+- 前端页面按角色拆分，后端控制器也按角色组织
+- 数据库脚本、种子数据和种子资源已经从代码中剥离到 `database/`
 
-- 后端以技术分层为主，角色域逻辑散落在 `controller/service/vo/dto` 多处，按业务追链路时跳转成本高。
-- 前端 `pages` 目录按角色堆叠，但页面状态、接口契约、实时能力和复用逻辑没有完全按领域聚合。
-- 测试仍以单个集成测试文件为主，难以承载认证、匹配、聊天、资源等子域回归。
+这意味着项目已经从“混合演进态”进入“可维护的单主线态”，后续整理重点不再是大规模迁移，而是减少重复、缩短排查路径。
 
-## 建议目标结构
+## 2. 本次整理结论
 
-```text
-rural-education-platform/
-├─ backend/
-│  ├─ src/main/java/com/example/rural_education_platform/
-│  │  ├─ common/
-│  │  │  ├─ config/
-│  │  │  ├─ exception/
-│  │  │  ├─ security/
-│  │  │  ├─ support/
-│  │  │  └─ web/
-│  │  ├─ modules/
-│  │  │  ├─ auth/
-│  │  │  │  ├─ controller/
-│  │  │  │  ├─ dto/
-│  │  │  │  ├─ service/
-│  │  │  │  └─ vo/
-│  │  │  ├─ match/
-│  │  │  ├─ chat/
-│  │  │  ├─ resource/
-│  │  │  ├─ assessment/
-│  │  │  ├─ dashboard/
-│  │  │  ├─ settings/
-│  │  │  └─ user/
-│  │  └─ shared/
-│  │     ├─ assembler/
-│  │     ├─ mapper/
-│  │     └─ entity/
-│  └─ src/test/java/com/example/rural_education_platform/
-│     ├─ auth/
-│     ├─ chat/
-│     ├─ match/
-│     ├─ resource/
-│     └─ support/
-├─ client/
-│  └─ src/
-│     ├─ app/
-│     ├─ features/
-│     │  ├─ auth/
-│     │  ├─ match/
-│     │  ├─ chat/
-│     │  ├─ resource/
-│     │  ├─ dashboard/
-│     │  └─ settings/
-│     ├─ entities/
-│     ├─ shared/
-│     │  ├─ api/
-│     │  ├─ components/
-│     │  ├─ hooks/
-│     │  ├─ realtime/
-│     │  ├─ store/
-│     │  └─ utils/
-│     └─ pages/
-├─ database/
-│  ├─ migrations/
-│  ├─ schema.sql
-│  └─ seed.sql
-└─ docs/
-```
+### 已确认并处理的冗余
 
-## 迁移建议
+- 删除根目录临时下载校验文件 `tmp_download_verify*.bin`
+- `.gitignore` 去掉旧主线残留的 `server/target/`
+- `.gitignore` 去掉无效的 `client/target/`
+- 补充忽略规则，避免临时下载校验文件再次进入仓库视图
 
-- 第一步先抽 `common/support` 与 `modules/*` 包壳，旧类就地迁移，不在同一批次里同时改命名和逻辑。
-- 第二步按业务域拆测试目录，让认证、匹配、聊天和资源链路分别拥有自己的集成测试入口。
-- 第三步让前端 `features/chat`、`features/match` 承接页面 hook、接口转换和状态管理，`pages` 只保留路由装配层。
+### 文档侧发现的主要问题
+
+- `docs` 中存在“页面说明、链路说明、角色汇报稿”三层内容重叠
+- 部分接口路径与当前控制器不一致，尤其是聊天、资源和 AI 相关接口
+- 部分文档仍按旧结构描述，例如独立密码工具、旧目录提案、过长的角色汇报稿
+
+## 3. 当前项目的优点
+
+- 认证链路比较完整：access token、refresh token、轮换、复用检测、定时清理都有落点
+- 聊天与仪表盘刷新已经统一到 WebSocket 事件模型
+- 前端公共能力拆分较清晰：`api/`、`hooks/`、`realtime/`、`components/common/`
+- 数据库脚本和种子资源独立，适合快速重建本地环境
+
+## 4. 仍值得继续治理的地方
+
+### 4.1 前端领域聚合仍可加强
+
+当前前端虽然按角色拆了 `pages/`，但匹配、聊天、心理支持这些能力仍分散在：
+
+- `pages/*`
+- `api/*`
+- `hooks/*`
+- `config/*`
+
+后续可以逐步收敛到更明确的领域目录，例如：
+
+- `features/chat`
+- `features/match`
+- `features/wellbeing`
+- `features/resource`
+
+### 4.2 后端业务域追链路成本仍偏高
+
+后端保留的是传统技术分层：
+
+- `controller`
+- `service`
+- `mapper`
+- `assembler`
+- `dto/vo`
+
+这种结构对单层维护友好，但按业务追踪“一个角色一次操作”时跳转较多。后续如果继续演进，可优先把认证、聊天、匹配等核心域逐步做包内聚合。
+
+### 4.3 测试入口还可以按子域继续拆
+
+现在已经有集成测试，但主测试文件仍偏大。后续可继续补：
+
+- `auth` 子域测试
+- `chat` 子域测试
+- `match` 子域测试
+- `resource` 子域测试
+
+## 5. 建议的维护策略
+
+建议后续把文档分成两类维护：
+
+- 核心运行文档：只保留真实结构、真实链路、真实部署方式
+- 分析/汇报文档：控制篇幅，避免再复制完整接口表
+
+也建议把额外的临时报告、排查记录保留在独立目录，避免继续堆在仓库根目录。
+
+## 6. 后续整理优先级
+
+1. 继续减少 `docs` 内部的重复描述，确保一个主题只有一个主文档
+2. 前端按能力域逐步抽离 `features/*`
+3. 后端围绕认证、聊天、匹配补齐更细的集成测试
+4. 将临时分析报告和实验性输出迁移到单独目录或本地工作区

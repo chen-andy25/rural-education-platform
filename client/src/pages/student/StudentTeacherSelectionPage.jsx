@@ -1,6 +1,6 @@
-import { Col, Input, Row } from '../../components/common/primitives';
+import { Col, Input, Row, message } from '../../components/common/primitives';
 import { useCallback, useEffect, useState } from 'react';
-import api from '../../api';
+import { matchApi } from '../../api/matchApi';
 import { AppButton, CardTitle, EmptyState, FilterToolbar, PageScaffold, StatusTag, SurfaceCard } from '../../components/common';
 import styles from './StudentTeacherSelectionPage.module.css';
 
@@ -8,28 +8,40 @@ const StudentTeacherSelectionPage = () => {
     const [loading, setLoading] = useState(false);
     const [keyword, setKeyword] = useState('');
     const [teachers, setTeachers] = useState([]);
+    const [requestingId, setRequestingId] = useState(null);
 
     const fetchTeachers = useCallback(async () => {
         setLoading(true);
         try {
-            const response = await api.get('/student/matches/candidates', { params: { keyword } });
-            setTeachers((response?.data?.data || []).map((item) => ({
+            const rows = await matchApi.getMatchCandidates(keyword);
+            setTeachers(rows.map((item) => ({
                 id: item.id,
                 name: item.user?.name || item.name || '未知教师',
                 subject: item.subject,
                 experience: item.experience,
                 rating: item.rating
             })));
+        } catch (requestError) {
+            message.error(requestError?.response?.data?.message || '教师列表加载失败');
         } finally {
             setLoading(false);
         }
     }, [keyword]);
 
     const requestMatch = async (teacherId) => {
-        await api.post('/student/matches/create', {
-            teacher_id: teacherId,
-            request_message: '希望获得该教师的学习辅导支持'
-        });
+        setRequestingId(teacherId);
+        try {
+            await matchApi.createStudentMatch({
+                teacher_id: teacherId,
+                request_message: '希望获得该教师的学习辅导支持'
+            });
+            message.success('匹配申请已发起');
+            await fetchTeachers();
+        } catch (requestError) {
+            message.error(requestError?.response?.data?.message || '发起匹配失败');
+        } finally {
+            setRequestingId(null);
+        }
     };
 
     useEffect(() => {
@@ -57,7 +69,9 @@ const StudentTeacherSelectionPage = () => {
                                 <div>教学经验：{teacher.experience || '待补充'}</div>
                                 <div>评分：<StatusTag tone="success">{teacher.rating || '暂无'}</StatusTag></div>
                                 <div>
-                                    <AppButton onClick={() => requestMatch(teacher.id)}>发起匹配</AppButton>
+                                    <AppButton loading={requestingId === teacher.id} onClick={() => requestMatch(teacher.id)}>
+                                        发起匹配
+                                    </AppButton>
                                 </div>
                             </div>
                         </SurfaceCard>
